@@ -587,7 +587,7 @@ const store = {
   del(k) { try { localStorage.removeItem('fin.' + k); } catch {} }
 };
 const DEFAULT_CLIENT_ID = '4b55b0b4-ca37-4175-9c74-e8eae5528901';
-const DEFAULT_PATH = 'Desktop/PANIFICADORA REPUBLICA/2026/FINANZAS_2026.xlsx';
+const DEFAULT_PATH = 'Desktop/PANIFICADORA REPUBLICA/2026/FINANZAS 2026.xlsx';
 const S = { backend: null, wb: null, loc: null, turno: 'MAÑANA', prefill: null, labels: null, busy: false };
 
 function toast(msg, kind, ms) {
@@ -647,7 +647,7 @@ async function login() {
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
   sessionStorage.setItem('pkce', JSON.stringify({ verifier, state }));
-  const q = new URLSearchParams({ client_id: cid, response_type: 'code', redirect_uri: redirectUri(), scope: SCOPE, code_challenge: challenge, code_challenge_method: 'S256', state, response_mode: 'query', prompt: 'select_account' });
+  const q = new URLSearchParams({ client_id: cid, response_type: 'code', redirect_uri: redirectUri(), scope: SCOPE, code_challenge: challenge, code_challenge_method: 'S256', state, response_mode: 'query' });
   location.href = AUTH + '/authorize?' + q;
 }
 async function tokenRequest(params) {
@@ -664,6 +664,7 @@ async function handleRedirect() {
   const saved = JSON.parse(sessionStorage.getItem('pkce') || '{}'); sessionStorage.removeItem('pkce');
   if (saved.state !== p.get('state')) { toast('La sesión no coincide. Intenta de nuevo.', 'bad'); return false; }
   await tokenRequest({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: redirectUri(), code_verifier: saved.verifier });
+  sessionStorage.removeItem('autoLogin');
   store.set('mode', 'onedrive');
   return true;
 }
@@ -672,7 +673,7 @@ async function accessToken() {
   if (!t) throw new Error('Inicia sesión con Microsoft.');
   if (Date.now() < t.exp) return t.at;
   try { await tokenRequest({ grant_type: 'refresh_token', refresh_token: t.rt }); }
-  catch { store.del('tok'); throw new Error('Tu sesión venció. Vuelve a iniciar sesión.'); }
+  catch { store.del('tok'); const e = new Error('Tu sesión venció. Vuelve a iniciar sesión.'); e.expired = true; throw e; }
   return store.get('tok').at;
 }
 async function graph(path, opts = {}) {
@@ -732,7 +733,12 @@ async function reload() {
     const names = await E.supplierNames(S.wb);
     $('provList').innerHTML = names.map((n) => '<option value="' + esc(n) + '">').join('');
     await loadSlot();
-  } catch (e) { $('where').textContent = e.message; $('where').className = 'where bad'; }
+  } catch (e) {
+    // Sesión vencida: volver a entrar solo (Microsoft recuerda la cuenta y regresa sin pedir contraseña)
+    if (e.expired && S.backend.kind === 'onedrive' && !sessionStorage.getItem('autoLogin')) { sessionStorage.setItem('autoLogin', '1'); $('where').textContent = 'Renovando sesión…'; return login(); }
+    $('where').textContent = e.message; $('where').className = 'where bad';
+    if (e.expired) { const b = document.createElement('button'); b.className = 'btn acc'; b.style.marginTop = '10px'; b.textContent = 'Iniciar sesión con Microsoft'; b.onclick = login; $('where').appendChild(document.createElement('br')); $('where').appendChild(b); }
+  }
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1018,7 +1024,7 @@ function demoBackend() {
   try {
     if (await handleRedirect()) return connect(oneDriveBackend());
   } catch (e) { toast(e.message, 'bad', 8000); }
-  if (store.get('mode', '') === 'onedrive' && store.get('tok', null)) return connect(oneDriveBackend());
+  if (store.get('mode', '') === 'onedrive') { if (!store.get('tok', null)) store.set('tok', { at: '', rt: '', exp: 0 }); return connect(oneDriveBackend()); }
   const h = 'showOpenFilePicker' in window ? await idbGet('handle') : null;
   if (h && (await h.queryPermission({ mode: 'readwrite' })) === 'granted') return connect(localBackend(h));
 })();
