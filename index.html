@@ -199,7 +199,7 @@ body.kpOpen{padding-bottom:340px}
     <h3 style="margin:0;font-size:15px">OneDrive en línea</h3>
     <div><label for="clientId">Id. de aplicación (cliente)</label><input type="text" id="clientId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></div>
     <div><label for="filePath">Ruta del archivo en OneDrive</label><input type="text" id="filePath" autocomplete="off"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn main" id="saveCfg">Guardar ajustes</button><button class="btn" id="searchFile">Buscar archivo en OneDrive</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn main" id="saveCfg">Guardar ajustes</button><button class="btn" id="searchFile">Buscar archivo en OneDrive</button><button class="btn" id="browseFile">Explorar carpetas</button></div>
     <div class="results" id="results"></div>
     <details>
       <summary><b>Cómo activar OneDrive en línea (una sola vez)</b></summary>
@@ -849,6 +849,28 @@ $('saveCfg').onclick = () => {
   $('cfg').close(); toast('Ajustes guardados.'); updateLoginHint();
   if (S.backend && S.backend.kind === 'onedrive') connect(oneDriveBackend());
 };
+async function browse(path) {
+  const box = $('results'); box.textContent = 'Abriendo carpeta…';
+  try {
+    const url = path ? '/me/drive/root:/' + encPath(path) + ':/children' : '/me/drive/root/children';
+    const r = await graph(url + '?$select=name,folder,file&$top=200&$orderby=name');
+    if (!r.ok) throw new Error('OneDrive respondió ' + r.status);
+    const items = (await r.json()).value.filter((x) => x.folder || /\.xlsx$/i.test(x.name));
+    box.innerHTML = '';
+    const head = document.createElement('div'); head.className = 'hint'; head.textContent = 'OneDrive / ' + (path || ''); box.appendChild(head);
+    if (path) { const up = document.createElement('button'); up.textContent = '‹ Subir un nivel'; up.onclick = () => browse(path.split('/').slice(0, -1).join('/')); box.appendChild(up); }
+    items.sort((a, b) => (!!b.folder - !!a.folder) || a.name.localeCompare(b.name, 'es'));
+    for (const x of items) {
+      const b = document.createElement('button');
+      const full = (path ? path + '/' : '') + x.name;
+      b.textContent = (x.folder ? '📁 ' : '📊 ') + x.name;
+      b.onclick = () => { if (x.folder) browse(full); else { $('filePath').value = full; box.textContent = 'Elegido: ' + full + '. Toca Guardar ajustes.'; } };
+      box.appendChild(b);
+    }
+    if (!items.length) box.appendChild(document.createTextNode('No hay carpetas ni archivos de Excel aquí.'));
+  } catch (e) { box.textContent = e.message; }
+}
+$('browseFile').onclick = () => (store.get('tok', null) ? browse('') : ($('results').textContent = 'Primero inicia sesión con Microsoft.'));
 $('searchFile').onclick = () => (store.get('tok', null) ? searchFile() : ($('results').textContent = 'Primero inicia sesión con Microsoft.'));
 $('disconnect').onclick = async () => {
   store.del('tok'); store.del('mode'); await idbDel('handle');
