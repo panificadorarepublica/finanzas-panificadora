@@ -586,6 +586,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('fin.' + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem('fin.' + k); } catch {} }
 };
+const DEFAULT_CLIENT_ID = '4b55b0b4-ca37-4175-9c74-e8eae5528901';
 const DEFAULT_PATH = 'Desktop/PANIFICADORA REPUBLICA/2026/FINANZAS_2026.xlsx';
 const S = { backend: null, wb: null, loc: null, turno: 'MAÑANA', prefill: null, labels: null, busy: false };
 
@@ -639,7 +640,7 @@ const SCOPE = 'Files.ReadWrite offline_access';
 const redirectUri = () => location.origin + location.pathname;
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 async function login() {
-  const cid = store.get('clientId', '');
+  const cid = store.get('clientId', DEFAULT_CLIENT_ID);
   if (!/^https:/.test(location.protocol)) return toast('OneDrive en línea solo funciona cuando la app está publicada en una dirección https.', 'bad', 6000);
   if (!cid) { openCfg(); return toast('Primero pega el Id. de aplicación en Configuración.', 'bad'); }
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
@@ -650,7 +651,7 @@ async function login() {
   location.href = AUTH + '/authorize?' + q;
 }
 async function tokenRequest(params) {
-  const r = await fetch(AUTH + '/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: store.get('clientId', ''), scope: SCOPE, ...params }) });
+  const r = await fetch(AUTH + '/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: store.get('clientId', DEFAULT_CLIENT_ID), scope: SCOPE, ...params }) });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error_description || j.error || 'Error al iniciar sesión');
   store.set('tok', { at: j.access_token, rt: j.refresh_token, exp: Date.now() + (j.expires_in - 60) * 1000 });
@@ -837,14 +838,14 @@ async function save() {
 
 // ---------- Configuración ----------
 function openCfg() {
-  $('clientId').value = store.get('clientId', ''); $('filePath').value = store.get('filePath', DEFAULT_PATH);
+  $('clientId').value = store.get('clientId', DEFAULT_CLIENT_ID); $('filePath').value = store.get('filePath', DEFAULT_PATH);
   $('redir').textContent = /^https:/.test(location.protocol) ? redirectUri() : 'la dirección https donde publiques la app';
   $('cfg').showModal();
 }
 $('openCfg').onclick = openCfg;
 $('closeCfg').onclick = () => $('cfg').close();
 $('saveCfg').onclick = () => {
-  store.set('clientId', $('clientId').value.trim()); store.set('filePath', $('filePath').value.trim().replace(/^\/+/, '') || DEFAULT_PATH);
+  store.set('clientId', $('clientId').value.trim() || DEFAULT_CLIENT_ID); store.set('filePath', $('filePath').value.trim().replace(/^\/+/, '') || DEFAULT_PATH);
   $('cfg').close(); toast('Ajustes guardados.'); updateLoginHint();
   if (S.backend && S.backend.kind === 'onedrive') connect(oneDriveBackend());
 };
@@ -857,7 +858,7 @@ $('disconnect').onclick = async () => {
   initConnectView();
 };
 function updateLoginHint() {
-  $('loginHint').textContent = !/^https:/.test(location.protocol) ? 'Disponible cuando la app esté publicada en internet (ver ⚙ Configuración).' : store.get('clientId', '') ? '' : 'Falta configurar el Id. de aplicación en ⚙.';
+  $('loginHint').textContent = !/^https:/.test(location.protocol) ? 'Disponible cuando la app esté publicada en internet (ver ⚙ Configuración).' : store.get('clientId', DEFAULT_CLIENT_ID) ? '' : 'Falta configurar el Id. de aplicación en ⚙.';
 }
 
 // ---------- Eventos ----------
