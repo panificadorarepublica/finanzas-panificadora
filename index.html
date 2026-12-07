@@ -1004,11 +1004,19 @@ function refresh() {
     const p = E.parseAmount(ri.value); ri.classList.toggle('changed', p.text !== E.parseAmount(S.prefill.values.efectivo_real || '').text);
   }
   $('nEgr').textContent = $('provs').children.length + (leerProvs().length === 1 ? ' egreso' : ' egresos') + ' · total ' + money.format(egr);
+  // Vista previa en vivo en la tarjeta del turno que se está capturando
+  const ingresos = S.cajaFija !== null && !S.realManual ? S.cajaFija : val('efectivo_real') + egr;
+  const card = $('day').querySelector('.turn[data-t="' + S.turno + '"]');
+  if (card) {
+    const put = (k, v) => { const b = card.querySelector('b[data-k="' + k + '"]'); if (b) b.textContent = money.format(v); };
+    put('corte', val('corte_pv')); put('ingresos', ingresos); put('egresos', egr); put('real', val('efectivo_real'));
+  }
   $('sumLbl').textContent = 'Ingresos (efectivo real + egresos)';
   const cambioCampos = [...document.querySelectorAll('main input.num[data-c]')].some((i) => E.parseAmount(i.value).text !== E.parseAmount(S.prefill.values[i.dataset.c] || '').text);
   const sucio = cambioCampos || claveProvs(leerProvs()) !== claveProvs(S.prefill.provs);
   if (sucio !== S.sucio) { S.sucio = sucio; pintarCandado(); }
-  $('sumVal').textContent = money.format(val('efectivo_real') + egr);
+  if (card) { const sp = card.querySelector('.t span'); if (sp) sp.textContent = S.sucio ? 'Capturando · sin guardar' : 'Capturando'; }
+  $('sumVal').textContent = money.format(ingresos);
   $('sumSub').textContent = 'Egresos ' + money.format(egr);
   $('save').disabled = malo || S.busy;
 }
@@ -1019,10 +1027,10 @@ function pintarResumen() {
     const { values: v, provs, row, egresos: eg, real, caja } = datosTurno(t);
     ventas += n(v.corte_pv); egresos += eg;
     if (row) algo = true;
-    const filas = [['Corte P.V.', n(v.corte_pv)], ['Ingresos', caja], ['Egresos', eg, 'neg'], ['Efectivo real', real, 'pos']];
+    const filas = [['Corte P.V.', n(v.corte_pv), '', 'corte'], ['Ingresos', caja, '', 'ingresos'], ['Egresos', eg, 'neg', 'egresos'], ['Efectivo real', real, 'pos', 'real']];
     const det = provs.map((p) => (p.name || 'Sin nombre') + ' ' + money.format(n(p.amount)));
     html += '<div class="turn" data-t="' + t + '" aria-current="' + (t === S.turno) + '"><div class="t">' + TNOM[t] + '<span>' + (t === S.turno ? 'Capturando' : 'Solo consulta') + '</span></div>' +
-      '<div class="kv">' + filas.map((r) => '<div' + (r[2] ? ' class="' + r[2] + '"' : '') + '>' + r[0] + '<b>' + money.format(r[1]) + '</b></div>').join('') + '</div>' +
+      '<div class="kv">' + filas.map((r) => '<div' + (r[2] ? ' class="' + r[2] + '"' : '') + '>' + r[0] + '<b data-k="' + r[3] + '">' + money.format(r[1]) + '</b></div>').join('') + '</div>' +
       '<div class="det">' + (det.length ? esc(det.join(' · ')) : 'Sin egresos capturados') + (row ? '<br>Capturó: ' + esc(quien(row)) : '') + '</div></div>';
   }
   $('day').innerHTML = (algo ? '<div class="daytot"><span>Ventas del día <b>' + money.format(ventas) + '</b></span><span>Egresos del día <b>' + money.format(egresos) + '</b></span></div>' : '') + html;
