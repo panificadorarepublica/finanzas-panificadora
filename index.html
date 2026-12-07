@@ -96,12 +96,24 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhe
 body.kpOpen{padding-bottom:340px}
 @media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kv{grid-template-columns:minmax(0,1fr)}}
 #adminBox>div{margin-top:16px}#adminBox .hint{margin:4px 0 8px}
+select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
+.seg4{grid-template-columns:repeat(4,1fr)}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}@media(min-width:700px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;border-top:4px solid var(--c)}
+.kpi span{display:block;font-size:13px;color:var(--mute)}.kpi b{display:block;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap;margin:2px 0}.kpi small{font-size:13px;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.legend button{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:6px 12px;font-size:14px;display:flex;align-items:center;gap:6px;min-height:36px}
+.legend button i{width:12px;height:12px;border-radius:50%;background:var(--c)}.legend button[aria-pressed=false]{opacity:.45}.legend button[aria-pressed=false] i{background:transparent;border:2px solid var(--c)}
+.chartbox{position:relative;height:300px}.chartbox svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.tip{position:absolute;top:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.15);pointer-events:none;min-width:150px}
+.tip div{display:flex;justify-content:space-between;gap:12px}.tip b{font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}.dt{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}.dt th,.dt td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.dt th:first-child,.dt td:first-child{text-align:left}
 </style>
 </head>
 <body>
 <header>
   <h1>Finanzas<small>Panificadora República</small></h1>
   <span class="chip" id="chip">Sin sesión</span>
+  <button class="icon hidden" id="openCharts" aria-label="Gráficos" title="Gráficos"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/><circle cx="7" cy="15" r="1.2"/><circle cx="11" cy="10" r="1.2"/><circle cx="15" cy="13" r="1.2"/><circle cx="20" cy="6" r="1.2"/></svg></button>
   <button class="icon hidden" id="openCfg" aria-label="Configuración">⚙</button>
 </header>
 
@@ -167,6 +179,41 @@ body.kpOpen{padding-bottom:340px}
       <div id="provs"></div>
       <button class="btn" id="addProv">+ Agregar proveedor</button>
       <datalist id="provList"></datalist>
+    </div>
+  </section>
+  <section id="chartView" class="hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
+        <h2 style="margin:0">Gráficos</h2><button class="btn" id="backCapture">‹ Captura</button>
+      </div>
+      <label>Agrupar por</label>
+      <div class="seg seg4" role="group" aria-label="Agrupar por">
+        <button data-g="day" aria-pressed="false">Día</button><button data-g="week" aria-pressed="true">Semana</button><button data-g="month" aria-pressed="false">Mes</button><button data-g="year" aria-pressed="false">Año</button>
+      </div>
+      <div style="margin-top:12px"><label for="rango">Periodo</label>
+        <select id="rango">
+          <option value="30">Últimos 30 días</option>
+          <option value="90" selected>Últimos 3 meses</option>
+          <option value="mes">Este mes</option>
+          <option value="anio">Este año</option>
+          <option value="custom">Elegir fechas…</option>
+        </select>
+      </div>
+      <div class="row2 hidden" id="customBox" style="margin-top:12px">
+        <div><label for="desde">Desde</label><input type="date" id="desde"></div>
+        <div><label for="hasta">Hasta</label><input type="date" id="hasta"></div>
+      </div>
+      <div class="where" id="chartMsg"></div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <div class="legend" id="legend"></div>
+      <div class="chartbox" id="chartBox"><svg id="chart" role="img" aria-label="Gráfico de líneas"></svg><div class="tip hidden" id="tip"></div></div>
+      <p class="hint">El tramo punteado al final es el periodo que todavía no termina. Toca o pasa el dedo sobre la gráfica para ver las cifras de cada periodo. Toca un nombre de arriba para ocultar o mostrar su línea.</p>
+    </div>
+    <div class="card">
+      <details><summary><b>Ver datos en tabla</b></summary><div class="scroll"><table class="dt" id="dataTable"></table></div></details>
+      <p class="hint"><b>Ingresos</b> = corte P.V. de mañana y tarde + tarjeta de débito + Uber-Rappi. <b>Egresos</b> = gastos por concepto + proveedores de los tres turnos. <b>Efectivo real</b> = efectivo en caja − egresos (mañana y tarde). <b>Cuenta bancaria</b> = tarjeta − egresos del turno electrónico. Los meses son de calendario (del 1 al último día).</p>
     </div>
   </section>
 </main>
@@ -705,6 +752,7 @@ function supabaseApi() {
     async proveedores() { return chk(await sb.from('pagos_proveedor').select('proveedor').limit(5000)).map((r) => r.proveedor); },
     async guardar(fecha, turno, importes, proveedores) { return chk(await sb.rpc('guardar_turno', { p_fecha: fecha, p_turno: turno, p_importes: importes, p_proveedores: proveedores })); },
     async importar(lote) { return chk(await sb.rpc('importar_turnos', { p_turnos: lote })); },
+    async resumen(desde, hasta, agrupar) { return chk(await sb.rpc('resumen_finanzas', { p_desde: desde, p_hasta: hasta, p_agrupar: agrupar })); },
     async todos() {
       const out = [];
       for (let i = 0; ; i += 1000) {
@@ -727,7 +775,7 @@ async function iniciar() {
   if (S.user) await entrarApp(); else mostrarLogin();
 }
 function mostrarLogin() {
-  $('bootView').classList.add('hidden');
+  $('bootView').classList.add('hidden'); $('chartView').classList.add('hidden'); $('openCharts').classList.add('hidden');
   $('loginView').classList.remove('hidden'); $('formView').classList.add('hidden'); $('foot').classList.add('hidden');
   $('openCfg').classList.add('hidden'); $('chip').textContent = 'Sin sesión';
   setTimeout(() => $('usuario').focus(), 50);
@@ -765,6 +813,7 @@ async function entrarApp() {
   $('openCfg').classList.remove('hidden');
   pintarEstado();
   $('adminBox').classList.toggle('hidden', S.perfil.rol !== 'admin');
+  $('openCharts').classList.toggle('hidden', S.perfil.rol !== 'admin');
   cargarProveedores();
   await cargarDia();
   enviarPendientes();
@@ -885,7 +934,7 @@ function pintarResumen() {
 }
 function setTurno(t) {
   S.turno = t;
-  document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.t === t));
+  document.querySelectorAll('.seg button[data-t]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.t === t));
   pintarTurno();
 }
 
@@ -1036,6 +1085,147 @@ async function respaldoCSV() {
   } catch (e) { adminMsg('Error: ' + mensajeError(e)); }
 }
 
+// ================= Gráficos (solo administrador) =================
+const SERIES = [
+  { k: 'ingresos', nombre: 'Ingresos', c: '#1f7a4a' },
+  { k: 'egresos', nombre: 'Egresos', c: '#c0392b' },
+  { k: 'efectivo_real', nombre: 'Efectivo real', c: '#d4961a' },
+  { k: 'cuenta_bancaria', nombre: 'Cuenta bancaria', c: '#2e6f8e' }
+];
+const G = { agrupar: 'week', visibles: new Set(['ingresos', 'egresos', 'efectivo_real']), datos: [], prev: null };
+const compacto = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', notation: 'compact', maximumFractionDigits: 1 });
+const MESC = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function etiqueta(iso, largo) {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (G.agrupar === 'year') return String(y);
+  if (G.agrupar === 'month') return MESC[m - 1] + ' ' + (largo ? y : String(y).slice(2));
+  if (G.agrupar === 'week') return (largo ? 'Semana del ' : '') + d + ' ' + MESC[m - 1] + (largo ? ' ' + y : '');
+  return d + ' ' + MESC[m - 1] + (largo ? ' ' + y : '');
+}
+function periodoEnCurso(iso) {
+  const d = new Date(iso + 'T12:00:00');
+  if (G.agrupar === 'week') d.setDate(d.getDate() + 6);
+  else if (G.agrupar === 'month') { d.setMonth(d.getMonth() + 1); d.setDate(0); }
+  else if (G.agrupar === 'year') { d.setMonth(11, 31); }
+  return isoLocal(d) > rangoFechas()[1];
+}
+function rangoFechas() {
+  const hoy = new Date(); const v = $('rango').value;
+  let a = new Date(hoy), b = new Date(hoy);
+  if (v === '30' || v === '90') a.setDate(a.getDate() - (+v - 1));
+  else if (v === 'mes') a = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  else if (v === 'anio') a = new Date(hoy.getFullYear(), 0, 1);
+  else return [$('desde').value, $('hasta').value];
+  return [isoLocal(a), isoLocal(b)];
+}
+function abrirGraficos() {
+  $('formView').classList.add('hidden'); $('foot').classList.add('hidden'); $('chartView').classList.remove('hidden');
+  if (!$('desde').value) { const h = new Date(); $('hasta').value = isoLocal(h); h.setMonth(h.getMonth() - 3); $('desde').value = isoLocal(h); }
+  window.scrollTo(0, 0); cargarGraficos();
+}
+function cerrarGraficos() { $('chartView').classList.add('hidden'); $('formView').classList.remove('hidden'); $('foot').classList.remove('hidden'); }
+async function cargarGraficos() {
+  const [desde, hasta] = rangoFechas();
+  if (!desde || !hasta || desde > hasta) { $('chartMsg').textContent = 'Elige un rango de fechas válido.'; return; }
+  $('chartMsg').className = 'where'; $('chartMsg').textContent = 'Cargando…';
+  const dias = Math.round((new Date(hasta) - new Date(desde)) / 864e5) + 1;
+  const pa = new Date(desde + 'T12:00:00'); pa.setDate(pa.getDate() - dias);
+  const pb = new Date(desde + 'T12:00:00'); pb.setDate(pb.getDate() - 1);
+  try {
+    const [datos, prev] = await Promise.all([api.resumen(desde, hasta, G.agrupar), api.resumen(isoLocal(pa), isoLocal(pb), 'year')]);
+    G.datos = datos.map((r) => ({ ...r, periodo: String(r.periodo).slice(0, 10), ingresos: +r.ingresos, egresos: +r.egresos, efectivo_real: +r.efectivo_real, cuenta_bancaria: +r.cuenta_bancaria }));
+    G.prev = prev.reduce((a, r) => { for (const s of SERIES) a[s.k] = (a[s.k] || 0) + +r[s.k]; return a; }, {});
+    const fmt = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+    $('chartMsg').textContent = 'Del ' + fmt(desde) + ' al ' + fmt(hasta) + (G.datos.length ? '' : ' · sin datos en este periodo');
+    pintarKpis(); pintarLeyenda(); dibujar(); pintarTabla();
+  } catch (e) {
+    $('chartMsg').className = 'where bad';
+    $('chartMsg').textContent = esRed(e) ? 'Los gráficos necesitan conexión a internet.' : mensajeError(e);
+  }
+}
+function pintarKpis() {
+  const tot = {}; for (const s of SERIES) tot[s.k] = G.datos.reduce((a, r) => a + r[s.k], 0);
+  $('kpis').innerHTML = SERIES.map((s) => {
+    const p = G.prev[s.k] || 0, v = tot[s.k];
+    let cambio = 'Sin datos del periodo anterior';
+    if (p) { const pct = ((v - p) / Math.abs(p)) * 100; cambio = (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct).toFixed(1) + '% vs periodo anterior'; }
+    return '<div class="kpi" style="--c:' + s.c + '"><span>' + s.nombre + '</span><b>' + money.format(v) + '</b><small>' + cambio + '</small></div>';
+  }).join('');
+}
+function pintarLeyenda() {
+  $('legend').innerHTML = SERIES.map((s) => '<button style="--c:' + s.c + '" data-k="' + s.k + '" aria-pressed="' + G.visibles.has(s.k) + '"><i></i>' + s.nombre + '</button>').join('');
+  $('legend').querySelectorAll('button').forEach((b) => b.onclick = () => {
+    if (G.visibles.has(b.dataset.k)) { if (G.visibles.size > 1) G.visibles.delete(b.dataset.k); } else G.visibles.add(b.dataset.k);
+    pintarLeyenda(); dibujar();
+  });
+}
+function pintarTabla() {
+  $('dataTable').innerHTML = '<tr><th>Periodo</th>' + SERIES.map((s) => '<th>' + s.nombre + '</th>').join('') + '</tr>' +
+    G.datos.slice().reverse().map((r) => '<tr><td>' + esc(etiqueta(r.periodo, true)) + '</td>' + SERIES.map((s) => '<td>' + money.format(r[s.k]) + '</td>').join('') + '</tr>').join('');
+}
+function dibujar() {
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const d = G.datos, vis = SERIES.filter((s) => G.visibles.has(s.k));
+  if (!d.length) { svg.innerHTML = '<text x="' + W / 2 + '" y="' + H / 2 + '" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Sin datos en este periodo</text>'; return; }
+  const ml = W < 520 ? 52 : 64, mr = 12, mt = 12, mb = 28;
+  let lo = 0, hi = 0;
+  for (const r of d) for (const s of vis) { lo = Math.min(lo, r[s.k]); hi = Math.max(hi, r[s.k]); }
+  if (hi === lo) hi = lo + 1;
+  const paso = Math.pow(10, Math.floor(Math.log10((hi - lo) / 4))), mult = [1, 2, 2.5, 5, 10].find((m) => (hi - lo) / (m * paso) <= 4.5) || 10, step = mult * paso;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const x = (i) => ml + (d.length === 1 ? (W - ml - mr) / 2 : (i * (W - ml - mr)) / (d.length - 1));
+  const y = (v) => mt + ((hi - v) * (H - mt - mb)) / (hi - lo);
+  let g = '';
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    g += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="currentColor" stroke-opacity="' + (Math.abs(v) < step / 2 ? '.45' : '.12') + '"/>' +
+      '<text x="' + (ml - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="currentColor" opacity=".65">' + esc(compacto.format(v)) + '</text>';
+  }
+  const nl = Math.max(1, Math.floor((W - ml - mr) / 70)), cada = Math.max(1, Math.ceil(d.length / nl));
+  d.forEach((r, i) => { if (i % cada === 0) g += '<text x="' + x(i) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="currentColor" opacity=".65">' + esc(etiqueta(r.periodo)) + '</text>'; });
+  const puntos = d.length <= 120;
+  const enCurso = G.agrupar !== 'day' && d.length > 1 && periodoEnCurso(d[d.length - 1].periodo);
+  for (const s of vis) {
+    const pts = d.map((r, i) => x(i).toFixed(1) + ',' + y(r[s.k]).toFixed(1));
+    const firmes = enCurso ? pts.slice(0, -1) : pts;
+    g += '<polyline fill="none" stroke="' + s.c + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="' + firmes.join(' ') + '"/>';
+    if (enCurso) g += '<polyline fill="none" stroke="' + s.c + '" stroke-width="2" stroke-dasharray="4 4" points="' + pts.slice(-2).join(' ') + '"/>';
+    if (puntos) g += d.map((r, i) => '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(r[s.k]).toFixed(1) + '" r="3.5" fill="' + s.c + '" stroke="var(--card)" stroke-width="1.5"/>').join('');
+  }
+  g += '<line id="guia" y1="' + mt + '" y2="' + (H - mb) + '" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" visibility="hidden"/><g id="marcas"></g>';
+  svg.innerHTML = g;
+  const tocar = (ev) => {
+    const rect = svg.getBoundingClientRect(), px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
+    const i = Math.max(0, Math.min(d.length - 1, Math.round(((px - ml) / (W - ml - mr)) * (d.length - 1))));
+    const r = d[i], gx = x(i);
+    const guia = svg.querySelector('#guia'); guia.setAttribute('x1', gx); guia.setAttribute('x2', gx); guia.setAttribute('visibility', 'visible');
+    svg.querySelector('#marcas').innerHTML = vis.map((s) => '<circle cx="' + gx + '" cy="' + y(r[s.k]) + '" r="6" fill="' + s.c + '" stroke="var(--card)" stroke-width="2"/>').join('');
+    const tip = $('tip');
+    tip.innerHTML = '<b>' + esc(etiqueta(r.periodo, true)) + (G.agrupar !== 'day' && periodoEnCurso(r.periodo) ? ' (en curso)' : '') + '</b>' + vis.map((s) => '<div><span style="color:' + s.c + '">' + s.nombre + '</span><b>' + money.format(r[s.k]) + '</b></div>').join('') + (r.dias ? '<div><span>Días con datos</span><b>' + r.dias + '</b></div>' : '');
+    tip.classList.remove('hidden');
+    const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(W - tw, gx > W / 2 ? gx - tw - 10 : gx + 10)) + 'px';
+  };
+  svg.onpointermove = tocar; svg.onpointerdown = tocar;
+  svg.ontouchmove = tocar;
+  svg.onpointerleave = () => { $('tip').classList.add('hidden'); const gu = svg.querySelector('#guia'); if (gu) gu.setAttribute('visibility', 'hidden'); svg.querySelector('#marcas').innerHTML = ''; };
+}
+const roG = new ResizeObserver(() => { if (!$('chartView').classList.contains('hidden')) dibujar(); });
+roG.observe($('chartBox'));
+$('openCharts').onclick = abrirGraficos;
+$('backCapture').onclick = cerrarGraficos;
+document.querySelectorAll('.seg4 button').forEach((b) => b.onclick = () => {
+  G.agrupar = b.dataset.g;
+  document.querySelectorAll('.seg4 button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  cargarGraficos();
+});
+$('rango').onchange = () => {
+  const v = $('rango').value;
+  $('customBox').classList.toggle('hidden', v !== 'custom');
+  if (v === '30') { G.agrupar = 'day'; } else if (v === 'anio' && G.agrupar === 'day') G.agrupar = 'week';
+  document.querySelectorAll('.seg4 button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.g === G.agrupar));
+  cargarGraficos();
+};
+$('desde').onchange = $('hasta').onchange = cargarGraficos;
+
 // ================= Configuración =================
 $('openCfg').onclick = () => {
   $('cfgUser').textContent = S.perfil.nombre + ' (' + S.perfil.usuario + ')';
@@ -1070,7 +1260,7 @@ $('nextDay').onclick = () => cambiarDia(1);
 $('hoy').onclick = () => { $('fecha').value = todayISO(); cargarDia(); };
 $('reload').onclick = () => cargarDia();
 $('fecha').onchange = cargarDia;
-document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => setTurno(b.dataset.t));
+document.querySelectorAll('.seg button[data-t]').forEach((b) => b.onclick = () => setTurno(b.dataset.t));
 $('addProv').onclick = () => { addProv('', ''); $('provs').lastChild.querySelector('input').focus(); };
 document.addEventListener('input', (e) => { if (e.target.matches('main #formView input')) refresh(); });
 $('save').onclick = guardar;
