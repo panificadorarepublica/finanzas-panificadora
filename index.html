@@ -107,13 +107,24 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
 .tip{position:absolute;top:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.15);pointer-events:none;min-width:150px}
 .tip div{display:flex;justify-content:space-between;gap:12px}.tip b{font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}.dt{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}.dt th,.dt td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.dt th:first-child,.dt td:first-child{text-align:left}
+.tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:14px}
+.tabs button{border:0;background:transparent;border-radius:10px;height:44px;font-weight:600;font-size:15px}.tabs button[aria-current=true]{background:var(--brand);color:#fff}
+.kv div.pos,.kv div.neg{grid-column:1/-1;font-weight:700;font-size:17px;border-bottom:0;border-radius:8px;padding:6px 8px;margin-top:2px}
+.kv div.pos{color:#1f7a4a;background:light-dark(#e3f4ea,#12301f)}.kv div.neg{color:#c0392b;background:light-dark(#fbe6e3,#3a1714)}
+.kv div.pos b,.kv div.neg b{font-size:19px}
+.pickbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pickbtns .btn{height:56px;font-size:18px}
+.turnbadge{display:inline-block;padding:4px 12px;border-radius:99px;font-weight:700;font-size:14px;margin-bottom:8px;color:#fff;background:var(--tc,#5b3416)}
+#formView[data-t=MAÑANA]{--tc:#d4961a}#formView[data-t=TARDE]{--tc:#5b3416}#formView .editcard{border-left:6px solid var(--tc,var(--line))}
+.turn.locked{opacity:.45;cursor:not-allowed}.seg button:disabled{opacity:.4;cursor:not-allowed}
+.lockmsg{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:light-dark(#fff4d6,#3a2d10);font-size:14px}
+.acumtot b{display:block;font-size:30px;color:#1f7a4a;font-variant-numeric:tabular-nums}.acumtot span{color:var(--mute);font-size:14px}
+.dt.acum td.ac{font-weight:700;color:#1f7a4a}.dt td.neg{color:#c0392b}.dt.acum{font-size:13px}.dt.acum th,.dt.acum td{padding:7px 5px}
 </style>
 </head>
 <body>
 <header>
   <h1>Finanzas<small>Panificadora República</small></h1>
   <span class="chip" id="chip">Sin sesión</span>
-  <button class="icon hidden" id="openCharts" aria-label="Gráficos" title="Gráficos"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/><circle cx="7" cy="15" r="1.2"/><circle cx="11" cy="10" r="1.2"/><circle cx="15" cy="13" r="1.2"/><circle cx="20" cy="6" r="1.2"/></svg></button>
   <button class="icon hidden" id="openCfg" aria-label="Configuración">⚙</button>
 </header>
 
@@ -141,6 +152,12 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
     </div>
   </section>
 
+  <nav class="tabs hidden" id="tabs" aria-label="Secciones">
+    <button data-v="captura" aria-current="true">Captura</button>
+    <button data-v="acumulado" aria-current="false">Acumulado</button>
+    <button data-v="graficos" aria-current="false" class="hidden" id="tabGraf">Gráficos</button>
+  </nav>
+
   <section id="formView" class="hidden">
     <div class="card">
       <div class="row2">
@@ -154,6 +171,7 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
         </div>
       </div>
       <div class="where" id="where">Cargando…</div>
+      <p class="lockmsg hidden" id="lockMsg">Tienes cambios sin guardar en este turno. Guarda o descarta para cambiar de turno o de día.</p>
     </div>
 
     <div class="card" id="dayCard">
@@ -162,13 +180,20 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
       <p class="hint">Toca un turno para ver y corregir sus gastos.</p>
     </div>
 
-    <div class="card">
+    <div class="card pick" id="pickCard">
+      <h2>¿Qué turno vas a capturar?</h2>
+      <p class="hint" style="margin:0 0 12px">Elige primero el turno; así no se escribe en el turno equivocado.</p>
+      <div class="pickbtns"><button class="btn" data-pick="MAÑANA">Mañana</button><button class="btn" data-pick="TARDE">Tarde</button></div>
+    </div>
+
+    <div class="card editcard">
+      <div class="turnbadge" id="turnBadge"></div>
       <h2 id="editTitle">Ventas e ingresos</h2>
       <div class="grid" id="ventas"></div>
       <p class="hint">En <b>Efectivo real</b> escribe el dinero que se recogió de caja. La app calcula el <b>efectivo caja</b> sumándole los egresos. Puedes sumar cantidades: <code>3960+4250</code>.</p>
     </div>
 
-    <div class="card">
+    <div class="card editcard">
       <h2>Egresos</h2>
       <p class="hint" id="nEgr" style="margin:0 0 10px"></p>
       <div id="provs"></div>
@@ -177,10 +202,40 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
       <datalist id="provList"></datalist>
     </div>
   </section>
+  <section id="acumView" class="hidden">
+    <div class="card">
+      <h2>Acumulado de efectivo real</h2>
+      <label>Ver por</label>
+      <div class="seg segA" role="group" aria-label="Ver por" style="grid-template-columns:repeat(2,1fr)">
+        <button data-a="dia" aria-pressed="true">Día</button><button data-a="semana" aria-pressed="false">Semana</button>
+      </div>
+      <div style="margin-top:12px"><label for="aRango">Semanas</label>
+        <select id="aRango">
+          <option value="0">Esta semana</option>
+          <option value="1">Semana pasada</option>
+          <option value="4" selected>Últimas 4 semanas</option>
+          <option value="mes">Este mes</option>
+          <option value="anio">Este año</option>
+          <option value="custom">Elegir semanas…</option>
+        </select>
+      </div>
+      <div class="row2 hidden" id="aCustom" style="margin-top:12px">
+        <div><label for="aDesde">Desde la semana del</label><input type="date" id="aDesde"></div>
+        <div><label for="aHasta">Hasta la semana del</label><input type="date" id="aHasta"></div>
+      </div>
+      <div class="where" id="aMsg"></div>
+    </div>
+    <div class="card acumtot" id="aTot"></div>
+    <div class="card">
+      <div class="scroll"><table class="dt acum" id="aTabla"></table></div>
+      <p class="hint">Cantidades en pesos. Solo aparecen los días que tienen efectivo real. La semana va de lunes a domingo. El acumulado suma de arriba hacia abajo dentro del periodo elegido.</p>
+    </div>
+  </section>
+
   <section id="chartView" class="hidden">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
-        <h2 style="margin:0">Gráficos</h2><button class="btn" id="backCapture">‹ Captura</button>
+        <h2 style="margin:0">Gráficos</h2>
       </div>
       <label>Agrupar por</label>
       <div class="seg seg4" role="group" aria-label="Agrupar por">
@@ -209,7 +264,7 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
     </div>
     <div class="card">
       <details><summary><b>Ver datos en tabla</b></summary><div class="scroll"><table class="dt" id="dataTable"></table></div></details>
-      <p class="hint"><b>Ingresos</b> = corte P.V. de mañana y tarde + tarjeta de débito + Uber-Rappi. <b>Egresos</b> = gastos por concepto + proveedores de los tres turnos. <b>Efectivo real</b> = efectivo en caja − egresos (mañana y tarde). <b>Cuenta bancaria</b> = tarjeta − egresos del turno electrónico. Los meses son de calendario (del 1 al último día).</p>
+      <p class="hint"><b>Ventas</b> = corte P.V. de mañana y tarde + tarjeta de débito + Uber-Rappi. <b>Egresos</b> = gastos por concepto + proveedores de los tres turnos. <b>Efectivo real</b> = efectivo en caja − egresos (mañana y tarde). <b>Cuenta bancaria</b> = tarjeta − egresos del turno electrónico. Los meses son de calendario (del 1 al último día).</p>
     </div>
   </section>
 </main>
@@ -217,6 +272,7 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
 <footer id="foot" class="hidden">
   <div class="in">
     <div class="sum"><span id="sumLbl">Efectivo real</span><b id="sumVal">$0.00</b><span id="sumSub"></span></div>
+    <button class="btn hidden" id="descartar">Descartar</button>
     <button class="btn main" id="save" disabled>Guardar</button>
   </div>
 </footer>
@@ -686,10 +742,10 @@ const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN
 const TURNOS = ['MAÑANA', 'TARDE', 'ELECTRONICO'];
 const TNOM = { 'MAÑANA': 'Mañana', TARDE: 'Tarde', ELECTRONICO: 'Electrónico' };
 const TURNOS_UI = ['MAÑANA', 'TARDE']; // el turno electrónico no se captura por ahora
-const VENTAS = { 'MAÑANA': ['corte_pv', 'efectivo_real', 'uber_rappi'], TARDE: ['corte_pv', 'efectivo_real', 'uber_rappi'] };
+const VENTAS = { 'MAÑANA': ['corte_pv', 'efectivo_real'], TARDE: ['corte_pv', 'efectivo_real'] };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n = (t) => E.parseAmount(t || '').value || 0;
-const S = { user: null, perfil: null, conceptos: [], porClave: {}, porColumna: {}, perfiles: {}, dia: {}, turno: 'MAÑANA', prefill: null, busy: false };
+const S = { user: null, perfil: null, conceptos: [], porClave: {}, porColumna: {}, perfiles: {}, dia: {}, turno: null, prefill: null, busy: false, sucio: false, vista: 'captura' };
 
 function toast(msg, kind, ms) {
   const t = $('toast'); t.textContent = msg; t.className = 'toast show ' + (kind || '');
@@ -749,6 +805,7 @@ function supabaseApi() {
     async proveedores() { return chk(await sb.from('pagos_proveedor').select('proveedor').limit(5000)).map((r) => r.proveedor); },
     async guardar(fecha, turno, importes, proveedores) { return chk(await sb.rpc('guardar_turno', { p_fecha: fecha, p_turno: turno, p_importes: importes, p_proveedores: proveedores })); },
     async importar(lote) { return chk(await sb.rpc('importar_turnos', { p_turnos: lote })); },
+    async acumulado(desde, hasta) { return chk(await sb.rpc('acumulado_efectivo', { p_desde: desde, p_hasta: hasta })); },
     async resumen(desde, hasta, agrupar) { return chk(await sb.rpc('resumen_finanzas', { p_desde: desde, p_hasta: hasta, p_agrupar: agrupar })); },
     async todos() {
       const out = [];
@@ -772,7 +829,7 @@ async function iniciar() {
   if (S.user) await entrarApp(); else mostrarLogin();
 }
 function mostrarLogin() {
-  $('bootView').classList.add('hidden'); $('chartView').classList.add('hidden'); $('openCharts').classList.add('hidden');
+  $('bootView').classList.add('hidden'); $('chartView').classList.add('hidden'); $('acumView').classList.add('hidden'); $('tabs').classList.add('hidden');
   $('loginView').classList.remove('hidden'); $('formView').classList.add('hidden'); $('foot').classList.add('hidden');
   $('openCfg').classList.add('hidden'); $('chip').textContent = 'Sin sesión';
   setTimeout(() => $('usuario').focus(), 50);
@@ -808,12 +865,12 @@ async function entrarApp() {
     if (S.faltaMigracion) S.porClave.efectivo_real = { clave: 'efectivo_real', nombre: 'Efectivo real', tipo: 'ingreso' };
   } catch (e) { mostrarLogin(); $('loginMsg').textContent = mensajeError(e); return; }
   $('bootView').classList.add('hidden');
-  $('loginView').classList.add('hidden'); $('formView').classList.remove('hidden'); $('foot').classList.remove('hidden');
+  $('loginView').classList.add('hidden'); $('tabs').classList.remove('hidden'); vista('captura');
   $('openCfg').classList.remove('hidden');
   pintarEstado();
   if (S.faltaMigracion) toast('Falta actualizar la base de datos con el paso de SQL de esta versión. Mientras tanto no se puede guardar.', 'bad', 10000);
   $('adminBox').classList.toggle('hidden', S.perfil.rol !== 'admin');
-  $('openCharts').classList.toggle('hidden', S.perfil.rol !== 'admin');
+  $('tabGraf').classList.toggle('hidden', S.perfil.rol !== 'admin');
   cargarProveedores();
   await cargarDia();
   enviarPendientes();
@@ -843,11 +900,12 @@ function datosTurno(t) {
   let derivado = false;
   if (!values.efectivo_real && values.efectivo_caja) { values.efectivo_real = String(Math.round((n(values.efectivo_caja) - egresos) * 100) / 100); derivado = true; }
   const real = n(values.efectivo_real);
-  const caja = values.efectivo_real ? real + egresos : n(values.efectivo_caja);
+  const caja = values.efectivo_real || !values.efectivo_caja ? real + egresos : n(values.efectivo_caja);
   return { values, provs, conceptos, row: r, egresos, real, caja, derivado };
 }
-async function cargarDia() {
+async function cargarDia(mantener) {
   const iso = $('fecha').value;
+  if (!mantener) S.turno = null;
   $('save').disabled = true; $('where').className = 'where'; $('where').textContent = 'Cargando…';
   try {
     let filas;
@@ -871,12 +929,33 @@ function quien(row) {
 }
 function pintarTurno() {
   const iso = $('fecha').value;
-  S.prefill = datosTurno(S.turno);
   const d = new Date(iso + 'T12:00:00');
-  $('where').innerHTML = '<b>' + esc(d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + '</b>' +
+  const fechaTxt = '<b>' + esc(d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + '</b>';
+  const elegido = !!S.turno;
+  $('pickCard').classList.toggle('hidden', elegido);
+  document.querySelectorAll('#formView .editcard').forEach((c) => c.classList.toggle('hidden', !elegido));
+  $('foot').classList.toggle('hidden', !elegido || S.vista !== 'captura');
+  document.querySelectorAll('.seg button[data-t]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.t === S.turno));
+  if (!elegido) {
+    $('formView').removeAttribute('data-t');
+    $('where').innerHTML = fechaTxt + ' · elige el turno que vas a capturar';
+    S.prefill = null; S.sucio = false; pintarCandado(); pintarResumen(); return;
+  }
+  $('formView').setAttribute('data-t', S.turno);
+  S.prefill = datosTurno(S.turno);
+  $('where').innerHTML = fechaTxt + ' · capturando <b>' + TNOM[S.turno].toUpperCase() + '</b>' +
     (S.prefill.row ? ' · última modificación: ' + esc(quien(S.prefill.row)) : ' · sin captura todavía');
-  $('editTitle').textContent = 'Ventas e ingresos · ' + TNOM[S.turno];
+  $('turnBadge').textContent = 'Turno ' + TNOM[S.turno].toUpperCase();
+  $('editTitle').textContent = 'Ventas e ingresos';
   renderForm(); pintarResumen(); $('save').disabled = false;
+}
+function pintarCandado() {
+  const lock = S.sucio;
+  document.querySelectorAll('.seg button[data-t]').forEach((x) => { x.disabled = lock && x.dataset.t !== S.turno; });
+  ['prevDay', 'nextDay', 'hoy', 'reload', 'fecha'].forEach((id) => { $(id).disabled = lock; });
+  $('day').querySelectorAll('.turn').forEach((b) => b.classList.toggle('locked', lock && b.dataset.t !== S.turno));
+  $('lockMsg').classList.toggle('hidden', !lock);
+  $('descartar').classList.toggle('hidden', !lock);
 }
 function campo(clave, val) {
   const c = S.porClave[clave]; if (!c) return '';
@@ -902,6 +981,7 @@ function leerProvs() { return [...$('provs').children].map((d) => { const i = d.
 const claveProvs = (l) => JSON.stringify(l.map((p) => [p.name.toUpperCase(), E.parseAmount(p.amount).text]));
 
 function refresh() {
+  if (!S.prefill) return;
   let malo = false;
   document.querySelectorAll('main input.num').forEach((i) => {
     const p = E.parseAmount(i.value); i.classList.toggle('err', p.kind === 'error'); if (p.kind === 'error') malo = true;
@@ -910,7 +990,10 @@ function refresh() {
   const val = (c) => { const i = $('f_' + c); return i ? E.parseAmount(i.value).value || 0 : 0; };
   const egr = leerProvs().reduce((a, p) => a + n(p.amount), 0);
   $('nEgr').textContent = $('provs').children.length + (leerProvs().length === 1 ? ' egreso' : ' egresos') + ' · total ' + money.format(egr);
-  $('sumLbl').textContent = 'Efectivo caja (real + egresos)';
+  $('sumLbl').textContent = 'Ingresos (efectivo real + egresos)';
+  const cambioCampos = [...document.querySelectorAll('main input.num[data-c]')].some((i) => E.parseAmount(i.value).text !== E.parseAmount(S.prefill.values[i.dataset.c] || '').text);
+  const sucio = cambioCampos || claveProvs(leerProvs()) !== claveProvs(S.prefill.provs);
+  if (sucio !== S.sucio) { S.sucio = sucio; pintarCandado(); }
   $('sumVal').textContent = money.format(val('efectivo_real') + egr);
   $('sumSub').textContent = 'Egresos ' + money.format(egr);
   $('save').disabled = malo || S.busy;
@@ -922,18 +1005,19 @@ function pintarResumen() {
     const { values: v, provs, row, egresos: eg, real, caja } = datosTurno(t);
     ventas += n(v.corte_pv); egresos += eg;
     if (row) algo = true;
-    const filas = [['Corte P.V.', n(v.corte_pv)], ['Efectivo real', real], ['Egresos', eg], ['Efectivo caja', caja]];
+    const filas = [['Corte P.V.', n(v.corte_pv)], ['Ingresos', caja], ['Egresos', eg, 'neg'], ['Efectivo real', real, 'pos']];
     const det = provs.map((p) => (p.name || 'Sin nombre') + ' ' + money.format(n(p.amount)));
-    html += '<button class="turn" data-t="' + t + '" aria-current="' + (t === S.turno) + '"><div class="t">' + TNOM[t] + '<span>' + (t === S.turno ? 'Editando' : 'Editar') + '</span></div>' +
-      '<div class="kv">' + filas.map((r) => '<div>' + r[0] + '<b>' + money.format(r[1]) + '</b></div>').join('') + '</div>' +
+    html += '<button class="turn" data-t="' + t + '" aria-current="' + (t === S.turno) + '"><div class="t">' + TNOM[t] + '<span>' + (t === S.turno ? 'Capturando' : 'Capturar') + '</span></div>' +
+      '<div class="kv">' + filas.map((r) => '<div' + (r[2] ? ' class="' + r[2] + '"' : '') + '>' + r[0] + '<b>' + money.format(r[1]) + '</b></div>').join('') + '</div>' +
       '<div class="det">' + (det.length ? esc(det.join(' · ')) : 'Sin egresos capturados') + (row ? '<br>Capturó: ' + esc(quien(row)) : '') + '</div></button>';
   }
   $('day').innerHTML = (algo ? '<div class="daytot"><span>Ventas del día <b>' + money.format(ventas) + '</b></span><span>Egresos del día <b>' + money.format(egresos) + '</b></span></div>' : '') + html;
-  $('day').querySelectorAll('.turn').forEach((b) => b.onclick = () => { setTurno(b.dataset.t); $('editTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('day').querySelectorAll('.turn').forEach((b) => b.onclick = () => { if (S.sucio && b.dataset.t !== S.turno) return toast('Guarda o descarta los cambios de ' + TNOM[S.turno] + ' antes de cambiar de turno.', 'bad'); setTurno(b.dataset.t); $('editTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  pintarCandado();
 }
 function setTurno(t) {
-  S.turno = t;
-  document.querySelectorAll('.seg button[data-t]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.t === t));
+  if (S.sucio && t !== S.turno) return toast('Guarda o descarta los cambios de ' + TNOM[S.turno] + ' antes de cambiar de turno.', 'bad');
+  S.turno = t; S.sucio = false;
   pintarTurno();
 }
 
@@ -952,22 +1036,21 @@ async function guardar() {
   // Los gastos por concepto antiguos pasan a ser renglones de egresos
   if (provs) for (const c of S.prefill.conceptos) importes[c] = '';
   // Efectivo real manda: la base recalcula efectivo caja = efectivo real + egresos
-  const realTxt = E.parseAmount($('f_efectivo_real') ? $('f_efectivo_real').value : '').text;
-  if (realTxt) importes.efectivo_real = realTxt;
-  else if (S.prefill.values.efectivo_real) { importes.efectivo_real = ''; importes.efectivo_caja = ''; }
+  // Sin efectivo real capturado cuenta como 0: así ingresos = egresos y todo cuadra
+  importes.efectivo_real = E.parseAmount($('f_efectivo_real') ? $('f_efectivo_real').value : '').text || '0';
   S.busy = true; $('save').disabled = true; $('save').textContent = 'Guardando…';
   const item = { fecha: $('fecha').value, turno: S.turno, importes, provs: provs && provs.map((p) => ({ proveedor: p.name, expresion: E.parseAmount(p.amount).text || '0' })), ts: Date.now() };
   try {
     if (cola().length) throw new Error('network: hay pendientes antes');
     await api.guardar(item.fecha, item.turno, item.importes, item.provs);
-    toast('Guardado.', 'ok');
-    await cargarDia();
+    toast('Guardado en ' + TNOM[item.turno] + '.', 'ok');
+    S.sucio = false; await cargarDia(true);
     if (provs) cargarProveedores();
   } catch (e) {
     if (!esRed(e)) { toast(mensajeError(e), 'bad', 8000); return; }
     local.set('cola', [...cola(), item]);
     toast('Sin señal: quedó guardado en este teléfono y se enviará solo cuando haya conexión.', 'ok', 6000);
-    S.offline = !/pendientes antes/.test(e.message); await cargarDia(); enviarPendientes();
+    S.offline = !/pendientes antes/.test(e.message); S.sucio = false; await cargarDia(true); enviarPendientes();
   }
   finally { S.busy = false; $('save').textContent = 'Guardar'; refresh(); }
 }
@@ -1004,7 +1087,7 @@ async function enviarPendientes() {
     if (!lista.length) S.offline = false;
   } finally { enviando = false; }
   pintarEstado();
-  if (enviados) { toast('Se enviaron ' + enviados + ' capturas guardadas en el teléfono.', 'ok'); if (!S.busy) cargarDia(); }
+  if (enviados) { toast('Se enviaron ' + enviados + ' capturas guardadas en el teléfono.', 'ok'); if (!S.busy && !S.sucio) cargarDia(true); }
 }
 window.addEventListener('online', () => { S.offline = false; enviarPendientes(); });
 window.addEventListener('offline', pintarEstado);
@@ -1046,7 +1129,7 @@ async function importarExcel(file) {
       hechos = Math.min(filas.length, i + 50); adminMsg('Importando… ' + hechos + ' de ' + filas.length + ' turnos');
     }
     adminMsg('Listo: se importaron ' + hechos + ' turnos (' + desde + ' a ' + hasta + ').' + (malos.length ? ' Revisa ' + malos.length + ' montos que no se pudieron leer: ' + malos.slice(0, 5).join(' | ') : ''));
-    cargarProveedores(); cargarDia();
+    cargarProveedores(); if (!S.sucio) cargarDia(true);
   } catch (e) { adminMsg('Error al importar: ' + mensajeError(e)); }
 }
 async function exportarExcel(file) {
@@ -1099,7 +1182,7 @@ async function respaldoCSV() {
 
 // ================= Gráficos (solo administrador) =================
 const SERIES = [
-  { k: 'ingresos', nombre: 'Ingresos', c: '#1f7a4a' },
+  { k: 'ingresos', nombre: 'Ventas', c: '#1f7a4a' },
   { k: 'egresos', nombre: 'Egresos', c: '#c0392b' },
   { k: 'efectivo_real', nombre: 'Efectivo real', c: '#d4961a' },
   { k: 'cuenta_bancaria', nombre: 'Cuenta bancaria', c: '#2e6f8e' }
@@ -1131,11 +1214,9 @@ function rangoFechas() {
   return [isoLocal(a), isoLocal(b)];
 }
 function abrirGraficos() {
-  $('formView').classList.add('hidden'); $('foot').classList.add('hidden'); $('chartView').classList.remove('hidden');
   if (!$('desde').value) { const h = new Date(); $('hasta').value = isoLocal(h); h.setMonth(h.getMonth() - 3); $('desde').value = isoLocal(h); }
-  window.scrollTo(0, 0); cargarGraficos();
+  cargarGraficos();
 }
-function cerrarGraficos() { $('chartView').classList.add('hidden'); $('formView').classList.remove('hidden'); $('foot').classList.remove('hidden'); }
 async function cargarGraficos() {
   const [desde, hasta] = rangoFechas();
   if (!desde || !hasta || desde > hasta) { $('chartMsg').textContent = 'Elige un rango de fechas válido.'; return; }
@@ -1222,8 +1303,6 @@ function dibujar() {
 }
 const roG = new ResizeObserver(() => { if (!$('chartView').classList.contains('hidden')) dibujar(); });
 roG.observe($('chartBox'));
-$('openCharts').onclick = abrirGraficos;
-$('backCapture').onclick = cerrarGraficos;
 document.querySelectorAll('.seg4 button').forEach((b) => b.onclick = () => {
   G.agrupar = b.dataset.g;
   document.querySelectorAll('.seg4 button').forEach((x) => x.setAttribute('aria-pressed', x === b));
@@ -1237,6 +1316,78 @@ $('rango').onchange = () => {
   cargarGraficos();
 };
 $('desde').onchange = $('hasta').onchange = cargarGraficos;
+
+// ================= Secciones =================
+function vista(v) {
+  if (v !== 'captura' && S.sucio) return toast('Guarda o descarta los cambios de ' + TNOM[S.turno] + ' antes de cambiar de sección.', 'bad');
+  S.vista = v;
+  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.v === v));
+  $('formView').classList.toggle('hidden', v !== 'captura');
+  $('acumView').classList.toggle('hidden', v !== 'acumulado');
+  $('chartView').classList.toggle('hidden', v !== 'graficos');
+  $('foot').classList.toggle('hidden', v !== 'captura' || !S.turno);
+  window.scrollTo(0, 0);
+  if (v === 'acumulado') cargarAcumulado();
+  if (v === 'graficos') abrirGraficos();
+}
+document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => vista(b.dataset.v));
+
+// ================= Acumulado de efectivo real =================
+const A = { modo: 'dia' };
+const lunes = (iso) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoLocal(d); };
+const masDias = (iso, k) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + k); return isoLocal(d); };
+function rangoAcum() {
+  const hoy = todayISO(), lun = lunes(hoy), v = $('aRango').value;
+  if (v === '0') return [lun, masDias(lun, 6)];
+  if (v === '1') return [masDias(lun, -7), masDias(lun, -1)];
+  if (v === '4') return [masDias(lun, -21), masDias(lun, 6)];
+  if (v === 'mes') return [hoy.slice(0, 8) + '01', hoy];
+  if (v === 'anio') return [hoy.slice(0, 5) + '01-01', hoy];
+  const a = $('aDesde').value, b = $('aHasta').value;
+  return a && b ? [lunes(a), masDias(lunes(b), 6)] : [null, null];
+}
+const DIAS3 = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const fCorta = (iso) => { const d = new Date(iso + 'T12:00:00'); return DIAS3[d.getDay()] + ' ' + d.getDate() + ' ' + MESC[d.getMonth()]; };
+const pesos = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const celda = (v, cls) => '<td class="' + (cls || '') + (v < 0 ? ' neg' : '') + '">' + pesos.format(v) + '</td>';
+async function cargarAcumulado() {
+  const [desde, hasta] = rangoAcum();
+  if (!desde || desde > hasta) { $('aMsg').textContent = 'Elige las semanas.'; return; }
+  $('aMsg').className = 'where'; $('aMsg').textContent = 'Cargando…';
+  try {
+    const filas = (await api.acumulado(desde, hasta)).map((r) => ({ fecha: String(r.fecha).slice(0, 10), m: +r.manana || 0, t: +r.tarde || 0 })).filter((r) => r.m || r.t);
+    const f = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+    $('aMsg').textContent = 'Del ' + f(desde) + ' al ' + f(hasta);
+    let acum = 0, html;
+    if (A.modo === 'dia') {
+      html = '<tr><th>Día</th><th>Mañana</th><th>Tarde</th><th>Total</th><th>Acumulado</th></tr>' + filas.map((r) => {
+        const tot = r.m + r.t; acum += tot;
+        return '<tr><td>' + esc(fCorta(r.fecha)) + '</td>' + celda(r.m) + celda(r.t) + celda(tot) + celda(acum, 'ac') + '</tr>';
+      }).join('');
+    } else {
+      const sem = new Map();
+      for (const r of filas) { const k = lunes(r.fecha); const x = sem.get(k) || { dias: 0, tot: 0 }; x.dias++; x.tot += r.m + r.t; sem.set(k, x); }
+      html = '<tr><th>Semana</th><th>Días</th><th>Total</th><th>Acumulado</th></tr>' + [...sem.entries()].map(([k, x]) => {
+        acum += x.tot;
+        return '<tr><td>' + esc(fCorta(k) + ' – ' + fCorta(masDias(k, 6))) + '</td><td>' + x.dias + '</td>' + celda(x.tot) + celda(acum, 'ac') + '</tr>';
+      }).join('');
+    }
+    $('aTabla').innerHTML = filas.length ? html : '<tr><td>No hay días con efectivo real en estas semanas.</td></tr>';
+    $('aTot').innerHTML = '<span>Efectivo real acumulado</span><b' + (acum < 0 ? ' style="color:#c0392b"' : '') + '>' + money.format(acum) + '</b><span>' + filas.length + (filas.length === 1 ? ' día' : ' días') + ' con efectivo real</span>';
+  } catch (e) {
+    $('aMsg').className = 'where bad';
+    $('aMsg').textContent = esRed(e) ? 'El acumulado necesita conexión a internet.' : mensajeError(e);
+  }
+}
+document.querySelectorAll('.segA button').forEach((b) => b.onclick = () => {
+  A.modo = b.dataset.a; document.querySelectorAll('.segA button').forEach((x) => x.setAttribute('aria-pressed', x === b)); cargarAcumulado();
+});
+$('aRango').onchange = () => {
+  const c = $('aRango').value === 'custom'; $('aCustom').classList.toggle('hidden', !c);
+  if (c && !$('aDesde').value) { $('aHasta').value = todayISO(); $('aDesde').value = masDias(todayISO(), -28); }
+  cargarAcumulado();
+};
+$('aDesde').onchange = $('aHasta').onchange = cargarAcumulado;
 
 // ================= Configuración =================
 $('openCfg').onclick = () => {
@@ -1276,6 +1427,8 @@ document.querySelectorAll('.seg button[data-t]').forEach((b) => b.onclick = () =
 $('addProv').onclick = () => { addProv('', ''); $('provs').lastChild.querySelector('input').focus(); };
 document.addEventListener('input', (e) => { if (e.target.matches('main #formView input')) refresh(); });
 $('save').onclick = guardar;
+document.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => setTurno(b.dataset.pick));
+$('descartar').onclick = () => { S.sucio = false; pintarTurno(); toast('Cambios descartados.'); };
 
 // ================= Teclado de montos =================
 const tactil = matchMedia('(pointer: coarse)').matches;
