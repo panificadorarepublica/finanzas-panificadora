@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#5b3416">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanzas">
 <title>Finanzas Panificadora</title>
 <style>
 /* Finanzas · Panificadora República — captura diaria sobre base de datos (Supabase) */
@@ -669,6 +673,22 @@ function mensajeError(e) {
   return m;
 }
 
+// ================= Memoria local (modo sin conexión) =================
+const local = {
+  get(k, d) { try { const v = localStorage.getItem('fin2.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('fin2.' + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem('fin2.' + k); } catch {} }
+};
+const esRed = (e) => !navigator.onLine || /Failed to fetch|NetworkError|Load failed|network|fetch|timed? ?out|aborted/i.test((e && (e.message || e.details)) || String(e));
+const cola = () => local.get('cola', []);
+function pintarEstado() {
+  const pend = cola().length;
+  const sin = S.offline || !navigator.onLine;
+  $('chip').textContent = (S.perfil ? S.perfil.nombre : 'Sin sesión') + (sin ? ' · sin señal' : '') + (pend ? ' · ' + pend + ' por enviar' : '');
+  $('chip').style.background = sin || pend ? 'var(--acc)' : '';
+  $('chip').style.color = sin || pend ? '#2a1a08' : '';
+}
+
 // ================= Acceso a datos (Supabase) =================
 function supabaseApi() {
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -702,6 +722,8 @@ async function iniciar() {
   window.__appOk = true;
   $('fecha').value = todayISO();
   try { S.user = await api.sesion(); } catch (e) { S.user = null; }
+  const boot = local.get('boot', null);
+  if (!S.user && boot && !navigator.onLine) S.user = { id: boot.userId };
   if (S.user) await entrarApp(); else mostrarLogin();
 }
 function mostrarLogin() {
@@ -721,7 +743,16 @@ $('loginForm').addEventListener('submit', async (ev) => {
 });
 async function entrarApp() {
   try {
-    const [perfiles, conceptos] = await Promise.all([api.perfiles(), api.conceptos()]);
+    let perfiles, conceptos;
+    try {
+      [perfiles, conceptos] = await Promise.all([api.perfiles(), api.conceptos()]);
+      S.offline = false;
+      local.set('boot', { userId: S.user.id, perfiles, conceptos });
+    } catch (e) {
+      const boot = local.get('boot', null);
+      if (!esRed(e) || !boot || boot.userId !== S.user.id) throw e;
+      ({ perfiles, conceptos } = boot); S.offline = true;
+    }
     S.perfiles = Object.fromEntries(perfiles.map((p) => [p.id, p]));
     S.perfil = S.perfiles[S.user.id];
     if (!S.perfil || !S.perfil.activo) { await api.salir(); S.user = null; mostrarLogin(); $('loginMsg').textContent = 'Tu usuario no tiene acceso. Pide al administrador que lo active.'; return; }
@@ -732,15 +763,17 @@ async function entrarApp() {
   $('bootView').classList.add('hidden');
   $('loginView').classList.add('hidden'); $('formView').classList.remove('hidden'); $('foot').classList.remove('hidden');
   $('openCfg').classList.remove('hidden');
-  $('chip').textContent = S.perfil.nombre;
+  pintarEstado();
   $('adminBox').classList.toggle('hidden', S.perfil.rol !== 'admin');
   cargarProveedores();
   await cargarDia();
+  enviarPendientes();
 }
 async function cargarProveedores() {
   try {
     const cuenta = new Map();
-    for (const p of await api.proveedores()) cuenta.set(p, (cuenta.get(p) || 0) + 1);
+    let lista; try { lista = await api.proveedores(); local.set('provs', lista); } catch (e) { lista = local.get('provs', []); }
+    for (const p of lista) cuenta.set(p, (cuenta.get(p) || 0) + 1);
     $('provList').innerHTML = [...cuenta.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => '<option value="' + esc(p) + '">').join('');
   } catch {}
 }
@@ -760,8 +793,12 @@ async function cargarDia() {
   const iso = $('fecha').value;
   $('save').disabled = true; $('where').className = 'where'; $('where').textContent = 'Cargando…';
   try {
-    const filas = await api.dia(iso);
+    let filas;
+    try { filas = await api.dia(iso); S.offline = false; local.set('dia.' + iso, filas); }
+    catch (e) { if (!esRed(e)) throw e; S.offline = true; filas = local.get('dia.' + iso, []); }
     S.dia = Object.fromEntries(filas.map((f) => [f.turno, f]));
+    aplicarPendientes(iso);
+    pintarEstado();
     pintarTurno();
   } catch (e) {
     $('where').className = 'where bad'; $('where').textContent = mensajeError(e);
@@ -770,6 +807,7 @@ async function cargarDia() {
 }
 function quien(row) {
   if (!row) return '';
+  if (row.pendiente) return 'guardado en este teléfono, falta enviarlo';
   const p = S.perfiles[row.actualizado_por];
   const d = new Date(row.actualizado_en);
   return (p ? p.nombre : 'alguien') + ', ' + d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
@@ -863,14 +901,59 @@ async function guardar() {
   if (provs && provs.some((p) => !p.name && n(p.amount) === 0)) return toast('Hay un proveedor sin nombre ni monto.', 'bad');
   if (!Object.keys(importes).length && !provs) return toast('No hay cambios que guardar.');
   S.busy = true; $('save').disabled = true; $('save').textContent = 'Guardando…';
+  const item = { fecha: $('fecha').value, turno: S.turno, importes, provs: provs && provs.map((p) => ({ proveedor: p.name, expresion: E.parseAmount(p.amount).text || '0' })), ts: Date.now() };
   try {
-    await api.guardar($('fecha').value, S.turno, importes, provs && provs.map((p) => ({ proveedor: p.name, expresion: E.parseAmount(p.amount).text || '0' })));
+    if (cola().length) throw new Error('network: hay pendientes antes');
+    await api.guardar(item.fecha, item.turno, item.importes, item.provs);
     toast('Guardado.', 'ok');
     await cargarDia();
     if (provs) cargarProveedores();
-  } catch (e) { toast(mensajeError(e), 'bad', 8000); }
+  } catch (e) {
+    if (!esRed(e)) { toast(mensajeError(e), 'bad', 8000); return; }
+    local.set('cola', [...cola(), item]);
+    toast('Sin señal: quedó guardado en este teléfono y se enviará solo cuando haya conexión.', 'ok', 6000);
+    S.offline = !/pendientes antes/.test(e.message); await cargarDia(); enviarPendientes();
+  }
   finally { S.busy = false; $('save').textContent = 'Guardar'; refresh(); }
 }
+
+// ================= Envíos pendientes =================
+function aplicarPendientes(iso) {
+  for (const it of cola().filter((x) => x.fecha === iso)) {
+    let r = S.dia[it.turno];
+    if (!r) r = S.dia[it.turno] = { fecha: iso, turno: it.turno, importes: [], pagos_proveedor: [] };
+    r.pendiente = true;
+    for (const [k, v] of Object.entries(it.importes || {})) {
+      r.importes = (r.importes || []).filter((i) => i.concepto !== k);
+      if (v) r.importes.push({ concepto: k, expresion: v, monto: n(v) });
+    }
+    if (it.provs) r.pagos_proveedor = it.provs.map((p, i) => ({ posicion: i + 1, proveedor: p.proveedor, expresion: p.expresion, monto: n(p.expresion) }));
+  }
+}
+let enviando = false;
+async function enviarPendientes() {
+  if (enviando || !S.perfil) return;
+  let lista = cola(); if (!lista.length) { pintarEstado(); return; }
+  enviando = true;
+  let enviados = 0;
+  try {
+    while (lista.length) {
+      const it = lista[0];
+      try { await api.guardar(it.fecha, it.turno, it.importes, it.provs); enviados++; }
+      catch (e) {
+        if (esRed(e)) { S.offline = true; break; }
+        toast('No se pudo enviar lo del ' + it.fecha + ' ' + TNOM[it.turno] + ': ' + mensajeError(e) + '. Se descartó; revísalo y captúralo de nuevo.', 'bad', 12000);
+      }
+      lista = lista.slice(1); local.set('cola', lista);
+    }
+    if (!lista.length) S.offline = false;
+  } finally { enviando = false; }
+  pintarEstado();
+  if (enviados) { toast('Se enviaron ' + enviados + ' capturas guardadas en el teléfono.', 'ok'); if (!S.busy) cargarDia(); }
+}
+window.addEventListener('online', () => { S.offline = false; enviarPendientes(); });
+window.addEventListener('offline', pintarEstado);
+setInterval(() => { if (cola().length && navigator.onLine) enviarPendientes(); }, 30000);
 
 // ================= Administración: importar / exportar =================
 function adminMsg(t) { $('adminMsg').textContent = t; }
@@ -961,7 +1044,12 @@ $('openCfg').onclick = () => {
   adminMsg(''); $('cfg').showModal();
 };
 $('closeCfg').onclick = () => $('cfg').close();
-$('salir').onclick = async () => { await api.salir(); S.user = null; $('cfg').close(); mostrarLogin(); };
+$('salir').onclick = async () => {
+  if (cola().length && !(await preguntar('Hay capturas sin enviar', 'Si cierras sesión ahora se perderán ' + cola().length + ' capturas guardadas en este teléfono. Conéctate a internet para enviarlas primero. ¿Cerrar sesión de todos modos?'))) return;
+  try { await api.salir(); } catch {}
+  for (const k of Object.keys(localStorage)) if (k.startsWith('fin2.')) local.del(k.slice(5));
+  S.user = null; S.perfil = null; $('cfg').close(); mostrarLogin();
+};
 $('cambiar').onclick = async () => {
   const a = $('nueva').value, b = $('nueva2').value;
   if (a.length < 8) return toast('La contraseña debe tener al menos 8 caracteres.', 'bad');
@@ -1024,6 +1112,7 @@ document.addEventListener('focusin', (e) => {
 });
 document.addEventListener('pointerdown', (e) => { if (kpT && !e.target.closest('#kp') && !e.target.matches('main input.num')) kpHide(); });
 
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 iniciar();
 }
 </script>
