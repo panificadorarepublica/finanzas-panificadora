@@ -148,10 +148,9 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
         <div class="navd"><button class="btn" id="prevDay" aria-label="Día anterior">‹</button><button class="btn" id="hoy">Hoy</button><button class="btn" id="nextDay" aria-label="Día siguiente">›</button><button class="btn" id="reload" aria-label="Volver a cargar" title="Volver a cargar">↻</button></div>
       </div>
       <div style="margin-top:12px"><label>Turno</label>
-        <div class="seg" role="group" aria-label="Turno">
+        <div class="seg" role="group" aria-label="Turno" style="grid-template-columns:repeat(2,1fr)">
           <button data-t="MAÑANA" aria-pressed="true">Mañana</button>
           <button data-t="TARDE" aria-pressed="false">Tarde</button>
-          <button data-t="ELECTRONICO" aria-pressed="false">Electrónico</button>
         </div>
       </div>
       <div class="where" id="where">Cargando…</div>
@@ -166,18 +165,15 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
     <div class="card">
       <h2 id="editTitle">Ventas e ingresos</h2>
       <div class="grid" id="ventas"></div>
-      <p class="hint">Puedes sumar varias cantidades: <code>3960+4250</code>. Se guarda la suma tal como la escribes.</p>
+      <p class="hint">En <b>Efectivo real</b> escribe el dinero que se recogió de caja. La app calcula el <b>efectivo caja</b> sumándole los egresos. Puedes sumar cantidades: <code>3960+4250</code>.</p>
     </div>
 
     <div class="card">
-      <h2>Gastos por concepto</h2>
-      <div class="grid" id="gastos"></div>
-    </div>
-
-    <div class="card">
-      <h2>Proveedores</h2>
+      <h2>Egresos</h2>
+      <p class="hint" id="nEgr" style="margin:0 0 10px"></p>
       <div id="provs"></div>
-      <button class="btn" id="addProv">+ Agregar proveedor</button>
+      <button class="btn" id="addProv">+ Agregar egreso</button>
+      <p class="hint">Registra aquí todos los gastos y pagos a proveedores del turno, sin límite de renglones. Su suma es el total de egresos.</p>
       <datalist id="provList"></datalist>
     </div>
   </section>
@@ -689,7 +685,8 @@ const $ = (id) => document.getElementById(id);
 const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 const TURNOS = ['MAÑANA', 'TARDE', 'ELECTRONICO'];
 const TNOM = { 'MAÑANA': 'Mañana', TARDE: 'Tarde', ELECTRONICO: 'Electrónico' };
-const VENTAS = { 'MAÑANA': ['corte_pv', 'efectivo_caja', 'uber_rappi'], TARDE: ['corte_pv', 'efectivo_caja', 'uber_rappi'], ELECTRONICO: ['tarjeta_debito', 'uber_rappi'] };
+const TURNOS_UI = ['MAÑANA', 'TARDE']; // el turno electrónico no se captura por ahora
+const VENTAS = { 'MAÑANA': ['corte_pv', 'efectivo_real', 'uber_rappi'], TARDE: ['corte_pv', 'efectivo_real', 'uber_rappi'] };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n = (t) => E.parseAmount(t || '').value || 0;
 const S = { user: null, perfil: null, conceptos: [], porClave: {}, porColumna: {}, perfiles: {}, dia: {}, turno: 'MAÑANA', prefill: null, busy: false };
@@ -807,11 +804,14 @@ async function entrarApp() {
     S.conceptos = conceptos;
     S.porClave = Object.fromEntries(conceptos.map((c) => [c.clave, c]));
     S.porColumna = Object.fromEntries(conceptos.filter((c) => c.columna).map((c) => [c.columna, c]));
+    S.faltaMigracion = !S.porClave.efectivo_real;
+    if (S.faltaMigracion) S.porClave.efectivo_real = { clave: 'efectivo_real', nombre: 'Efectivo real', tipo: 'ingreso' };
   } catch (e) { mostrarLogin(); $('loginMsg').textContent = mensajeError(e); return; }
   $('bootView').classList.add('hidden');
   $('loginView').classList.add('hidden'); $('formView').classList.remove('hidden'); $('foot').classList.remove('hidden');
   $('openCfg').classList.remove('hidden');
   pintarEstado();
+  if (S.faltaMigracion) toast('Falta actualizar la base de datos con el paso de SQL de esta versión. Mientras tanto no se puede guardar.', 'bad', 10000);
   $('adminBox').classList.toggle('hidden', S.perfil.rol !== 'admin');
   $('openCharts').classList.toggle('hidden', S.perfil.rol !== 'admin');
   cargarProveedores();
@@ -822,21 +822,29 @@ async function cargarProveedores() {
   try {
     const cuenta = new Map();
     let lista; try { lista = await api.proveedores(); local.set('provs', lista); } catch (e) { lista = local.get('provs', []); }
-    for (const p of lista) cuenta.set(p, (cuenta.get(p) || 0) + 1);
+    for (const p of lista) if (p) cuenta.set(p, (cuenta.get(p) || 0) + 1);
+    for (const c of gastos()) { const k = c.nombre.toUpperCase(); if (!cuenta.has(k)) cuenta.set(k, 0); }
     $('provList').innerHTML = [...cuenta.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => '<option value="' + esc(p) + '">').join('');
   } catch {}
 }
 
 // ================= Día y turno =================
 const gastos = () => S.conceptos.filter((c) => c.tipo === 'gasto');
+// Egresos unificados: los gastos por concepto de días anteriores se muestran como renglones de egresos
 function datosTurno(t) {
   const r = S.dia[t];
-  const values = {}; let provs = [];
+  const values = {}; let provs = []; const conceptos = [];
   if (r) {
     for (const i of r.importes || []) values[i.concepto] = i.expresion;
-    provs = (r.pagos_proveedor || []).sort((a, b) => a.posicion - b.posicion).map((p) => ({ name: p.proveedor, amount: p.expresion }));
+    for (const c of gastos()) if (values[c.clave] && n(values[c.clave]) !== 0) { provs.push({ name: c.nombre.toUpperCase(), amount: values[c.clave] }); conceptos.push(c.clave); }
+    provs.push(...(r.pagos_proveedor || []).slice().sort((a, b) => a.posicion - b.posicion).map((p) => ({ name: p.proveedor, amount: p.expresion })));
   }
-  return { values, provs, row: r };
+  const egresos = provs.reduce((a, p) => a + n(p.amount), 0);
+  let derivado = false;
+  if (!values.efectivo_real && values.efectivo_caja) { values.efectivo_real = String(Math.round((n(values.efectivo_caja) - egresos) * 100) / 100); derivado = true; }
+  const real = n(values.efectivo_real);
+  const caja = values.efectivo_real ? real + egresos : n(values.efectivo_caja);
+  return { values, provs, conceptos, row: r, egresos, real, caja, derivado };
 }
 async function cargarDia() {
   const iso = $('fecha').value;
@@ -851,7 +859,7 @@ async function cargarDia() {
     pintarTurno();
   } catch (e) {
     $('where').className = 'where bad'; $('where').textContent = mensajeError(e);
-    $('day').innerHTML = $('ventas').innerHTML = $('gastos').innerHTML = $('provs').innerHTML = '';
+    $('day').innerHTML = $('ventas').innerHTML = $('provs').innerHTML = '';
   }
 }
 function quien(row) {
@@ -877,18 +885,16 @@ function campo(clave, val) {
 function renderForm() {
   const v = S.prefill.values;
   $('ventas').innerHTML = VENTAS[S.turno].map((c) => campo(c, v[c])).join('');
-  $('gastos').innerHTML = gastos().map((c) => campo(c.clave, v[c.clave])).join('');
   $('provs').innerHTML = '';
   S.prefill.provs.forEach((p) => addProv(p.name, p.amount));
   if (!S.prefill.provs.length) addProv('', '');
   marcarTactil(); refresh();
 }
 function addProv(name, amount) {
-  if ($('provs').children.length >= 10) return toast('Máximo 10 proveedores por turno.');
   const d = document.createElement('div'); d.className = 'prov';
-  d.innerHTML = '<input type="text" list="provList" placeholder="Proveedor" autocapitalize="characters" aria-label="Proveedor" value="' + esc(name || '') + '">' +
+  d.innerHTML = '<input type="text" list="provList" placeholder="Proveedor o concepto" autocapitalize="characters" aria-label="Proveedor o concepto" value="' + esc(name || '') + '">' +
     '<input type="text" class="num" inputmode="decimal" placeholder="Monto" aria-label="Monto" value="' + esc(amount || '') + '">' +
-    '<button class="del" aria-label="Quitar proveedor">×</button>';
+    '<button class="del" aria-label="Quitar egreso">×</button>';
   d.querySelector('.del').onclick = () => { d.remove(); if (!$('provs').children.length) addProv('', ''); refresh(); };
   $('provs').appendChild(d); marcarTactil();
 }
@@ -902,32 +908,25 @@ function refresh() {
     if (i.dataset.c) i.classList.toggle('changed', p.text !== E.parseAmount(S.prefill.values[i.dataset.c] || '').text);
   });
   const val = (c) => { const i = $('f_' + c); return i ? E.parseAmount(i.value).value || 0 : 0; };
-  const cats = gastos().reduce((a, c) => a + val(c.clave), 0);
-  const prov = leerProvs().reduce((a, p) => a + n(p.amount), 0);
-  const elec = S.turno === 'ELECTRONICO';
-  $('sumLbl').textContent = elec ? 'Cuenta bancaria' : 'Efectivo real';
-  $('sumVal').textContent = money.format((elec ? val('tarjeta_debito') : val('efectivo_caja')) - cats - prov);
-  $('sumSub').textContent = 'Egresos ' + money.format(cats + prov);
+  const egr = leerProvs().reduce((a, p) => a + n(p.amount), 0);
+  $('nEgr').textContent = $('provs').children.length + (leerProvs().length === 1 ? ' egreso' : ' egresos') + ' · total ' + money.format(egr);
+  $('sumLbl').textContent = 'Efectivo caja (real + egresos)';
+  $('sumVal').textContent = money.format(val('efectivo_real') + egr);
+  $('sumSub').textContent = 'Egresos ' + money.format(egr);
   $('save').disabled = malo || S.busy;
 }
 
 function pintarResumen() {
   let html = '', ventas = 0, egresos = 0, algo = false;
-  for (const t of TURNOS) {
-    const { values: v, provs, row } = datosTurno(t);
-    const elec = t === 'ELECTRONICO';
-    const cats = gastos().filter((c) => n(v[c.clave]) !== 0);
-    const eg = cats.reduce((a, c) => a + n(v[c.clave]), 0) + provs.reduce((a, p) => a + n(p.amount), 0);
-    const base = elec ? n(v.tarjeta_debito) : n(v.efectivo_caja);
-    ventas += elec ? n(v.tarjeta_debito) : n(v.corte_pv); egresos += eg;
+  for (const t of TURNOS_UI) {
+    const { values: v, provs, row, egresos: eg, real, caja } = datosTurno(t);
+    ventas += n(v.corte_pv); egresos += eg;
     if (row) algo = true;
-    const filas = elec
-      ? [['Tarjeta', n(v.tarjeta_debito)], ['Egresos', eg], ['Cuenta bancaria', base - eg]]
-      : [['Corte P.V.', n(v.corte_pv)], ['Efectivo caja', base], ['Egresos', eg], ['Efectivo real', base - eg]];
-    const det = [...cats.map((c) => c.nombre + ' ' + money.format(n(v[c.clave]))), ...provs.map((p) => p.name + ' ' + money.format(n(p.amount)))];
+    const filas = [['Corte P.V.', n(v.corte_pv)], ['Efectivo real', real], ['Egresos', eg], ['Efectivo caja', caja]];
+    const det = provs.map((p) => (p.name || 'Sin nombre') + ' ' + money.format(n(p.amount)));
     html += '<button class="turn" data-t="' + t + '" aria-current="' + (t === S.turno) + '"><div class="t">' + TNOM[t] + '<span>' + (t === S.turno ? 'Editando' : 'Editar') + '</span></div>' +
       '<div class="kv">' + filas.map((r) => '<div>' + r[0] + '<b>' + money.format(r[1]) + '</b></div>').join('') + '</div>' +
-      '<div class="det">' + (det.length ? esc(det.join(' · ')) : 'Sin gastos capturados') + (row ? '<br>Capturó: ' + esc(quien(row)) : '') + '</div></button>';
+      '<div class="det">' + (det.length ? esc(det.join(' · ')) : 'Sin egresos capturados') + (row ? '<br>Capturó: ' + esc(quien(row)) : '') + '</div></button>';
   }
   $('day').innerHTML = (algo ? '<div class="daytot"><span>Ventas del día <b>' + money.format(ventas) + '</b></span><span>Egresos del día <b>' + money.format(egresos) + '</b></span></div>' : '') + html;
   $('day').querySelectorAll('.turn').forEach((b) => b.onclick = () => { setTurno(b.dataset.t); $('editTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
@@ -940,6 +939,7 @@ function setTurno(t) {
 
 async function guardar() {
   if (S.busy) return;
+  if (S.faltaMigracion) return toast('Falta actualizar la base de datos con el paso de SQL de esta versión. Avisa a PANI.', 'bad', 8000);
   const importes = {};
   document.querySelectorAll('main input.num[data-c]').forEach((i) => {
     const c = i.dataset.c;
@@ -947,8 +947,14 @@ async function guardar() {
   });
   const ahora = leerProvs();
   const provs = claveProvs(ahora) !== claveProvs(S.prefill.provs) ? ahora : null;
-  if (provs && provs.some((p) => !p.name && n(p.amount) === 0)) return toast('Hay un proveedor sin nombre ni monto.', 'bad');
+  if (provs && provs.some((p) => !p.name && n(p.amount) === 0)) return toast('Hay un egreso sin nombre ni monto.', 'bad');
   if (!Object.keys(importes).length && !provs) return toast('No hay cambios que guardar.');
+  // Los gastos por concepto antiguos pasan a ser renglones de egresos
+  if (provs) for (const c of S.prefill.conceptos) importes[c] = '';
+  // Efectivo real manda: la base recalcula efectivo caja = efectivo real + egresos
+  const realTxt = E.parseAmount($('f_efectivo_real') ? $('f_efectivo_real').value : '').text;
+  if (realTxt) importes.efectivo_real = realTxt;
+  else if (S.prefill.values.efectivo_real) { importes.efectivo_real = ''; importes.efectivo_caja = ''; }
   S.busy = true; $('save').disabled = true; $('save').textContent = 'Guardando…';
   const item = { fecha: $('fecha').value, turno: S.turno, importes, provs: provs && provs.map((p) => ({ proveedor: p.name, expresion: E.parseAmount(p.amount).text || '0' })), ts: Date.now() };
   try {
@@ -1055,7 +1061,13 @@ async function exportarExcel(file) {
       const cols = E.FIELDS[r.turno];
       const values = Object.fromEntries(cols.map((col) => [col, '']));
       for (const i of r.importes || []) { const c = S.porClave[i.concepto]; if (c && c.columna && cols.includes(c.columna)) values[c.columna] = i.expresion; }
-      const provs = (r.pagos_proveedor || []).sort((a, b) => a.posicion - b.posicion).map((p) => ({ pos: p.posicion, name: p.proveedor, amount: p.expresion }));
+      let provs = (r.pagos_proveedor || []).sort((a, b) => a.posicion - b.posicion).map((p) => ({ pos: p.posicion, name: p.proveedor, amount: p.expresion }));
+      if (provs.length > 10 || provs.some((p) => p.pos > 10)) {
+        // El Excel tiene 10 lugares: los primeros 9 van tal cual y el resto se suma en "VARIOS"
+        const resto = provs.slice(9);
+        provs = provs.slice(0, 9).map((p, i) => ({ ...p, pos: i + 1 }));
+        provs.push({ pos: 10, name: 'VARIOS (' + resto.length + ')', amount: resto.map((p) => E.parseAmount(p.amount).text || '0').join('+').replace(/\+-/g, '-') });
+      }
       try { await E.apply(wb, { date: r.fecha, turno: r.turno, values, provs }); ok++; }
       catch (e) { fuera.push(r.fecha + ' ' + TNOM[r.turno] + ': ' + e.message); }
       if (ok % 100 === 0) adminMsg('Escribiendo en el Excel… ' + ok + ' de ' + todos.length);
