@@ -102,6 +102,17 @@ body.kpOpen{padding-bottom:340px}
 </header>
 
 <main>
+  <section id="bootView">
+    <div class="card" style="max-width:420px;margin:24px auto">
+      <h2>Cargando la app…</h2>
+      <p class="hint" id="bootMsg">Si tienes señal lenta puede tardar unos segundos.</p>
+    </div>
+  </section>
+  <script>
+    window.__bootErr = function (m) { var b = document.getElementById('bootMsg'); if (b) b.textContent = m; };
+    window.addEventListener('error', function (e) { if (!window.__appOk) window.__bootErr('No se pudo iniciar la app en este navegador (' + (e.message || 'error') + '). Actualiza el iPhone o Android, o prueba con otro navegador.'); });
+    setTimeout(function () { if (!window.__appOk) window.__bootErr('La conexión está muy lenta. Espera un poco más o conéctate a wifi y recarga la página.'); }, 20000);
+  </script>
   <section id="loginView" class="hidden">
     <div class="card" style="max-width:420px;margin:24px auto">
       <h2>Iniciar sesión</h2>
@@ -688,11 +699,13 @@ const api = window.__FAKE_API || supabaseApi();
 
 // ================= Sesión =================
 async function iniciar() {
+  window.__appOk = true;
   $('fecha').value = todayISO();
   try { S.user = await api.sesion(); } catch (e) { S.user = null; }
   if (S.user) await entrarApp(); else mostrarLogin();
 }
 function mostrarLogin() {
+  $('bootView').classList.add('hidden');
   $('loginView').classList.remove('hidden'); $('formView').classList.add('hidden'); $('foot').classList.add('hidden');
   $('openCfg').classList.add('hidden'); $('chip').textContent = 'Sin sesión';
   setTimeout(() => $('usuario').focus(), 50);
@@ -716,6 +729,7 @@ async function entrarApp() {
     S.porClave = Object.fromEntries(conceptos.map((c) => [c.clave, c]));
     S.porColumna = Object.fromEntries(conceptos.filter((c) => c.columna).map((c) => [c.columna, c]));
   } catch (e) { mostrarLogin(); $('loginMsg').textContent = mensajeError(e); return; }
+  $('bootView').classList.add('hidden');
   $('loginView').classList.add('hidden'); $('formView').classList.remove('hidden'); $('foot').classList.remove('hidden');
   $('openCfg').classList.remove('hidden');
   $('chip').textContent = S.perfil.nombre;
