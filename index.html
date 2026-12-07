@@ -189,6 +189,7 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
       <div class="turnbadge" id="turnBadge"></div>
       <h2 id="editTitle">Ventas e ingresos</h2>
       <div class="grid" id="ventas"></div>
+      <p class="lockmsg hidden" id="ajusteMsg"></p>
       <p class="hint">En <b>Efectivo real</b> escribe el dinero que se recogió de caja. La app calcula el <b>efectivo caja</b> sumándole los egresos. Puedes sumar cantidades: <code>3960+4250</code>.</p>
     </div>
 
@@ -963,6 +964,14 @@ function campo(clave, val) {
 function renderForm() {
   const v = S.prefill.values;
   $('ventas').innerHTML = VENTAS[S.turno].map((c) => campo(c, v[c])).join('');
+  // Turno ya guardado: los ingresos (efectivo caja) quedan fijos y los egresos nuevos se restan del efectivo real.
+  // Si alguien cambia el efectivo real a mano, entonces se recalculan los ingresos.
+  // Solo aplica si ya se contó efectivo real (distinto de 0); si aún no se cuenta, los egresos suben los ingresos.
+  const yaGuardado = S.prefill.row && (S.prefill.values.efectivo_real || S.prefill.values.efectivo_caja) && S.prefill.real !== 0;
+  S.cajaFija = yaGuardado ? S.prefill.caja : null;
+  S.realManual = false;
+  $('ajusteMsg').classList.toggle('hidden', S.cajaFija === null);
+  if (S.cajaFija !== null) $('ajusteMsg').innerHTML = 'Este turno ya está guardado con ingresos de <b>' + money.format(S.cajaFija) + '</b>. Si agregas o cambias egresos, se restan del <b>efectivo real</b>. Si corriges el efectivo real a mano, los ingresos se recalculan.';
   $('provs').innerHTML = '';
   S.prefill.provs.forEach((p) => addProv(p.name, p.amount));
   if (!S.prefill.provs.length) addProv('', '');
@@ -988,6 +997,12 @@ function refresh() {
   });
   const val = (c) => { const i = $('f_' + c); return i ? E.parseAmount(i.value).value || 0 : 0; };
   const egr = leerProvs().reduce((a, p) => a + n(p.amount), 0);
+  if (S.cajaFija !== null && !S.realManual && $('f_efectivo_real')) {
+    const nuevo = Math.round((S.cajaFija - egr) * 100) / 100;
+    const ri = $('f_efectivo_real');
+    if (n(ri.value) !== nuevo || (!ri.value && nuevo)) ri.value = String(nuevo);
+    const p = E.parseAmount(ri.value); ri.classList.toggle('changed', p.text !== E.parseAmount(S.prefill.values.efectivo_real || '').text);
+  }
   $('nEgr').textContent = $('provs').children.length + (leerProvs().length === 1 ? ' egreso' : ' egresos') + ' · total ' + money.format(egr);
   $('sumLbl').textContent = 'Ingresos (efectivo real + egresos)';
   const cambioCampos = [...document.querySelectorAll('main input.num[data-c]')].some((i) => E.parseAmount(i.value).text !== E.parseAmount(S.prefill.values[i.dataset.c] || '').text);
@@ -1427,10 +1442,10 @@ $('reload').onclick = () => cargarDia();
 $('fecha').onchange = cargarDia;
 document.querySelectorAll('.seg button[data-t]').forEach((b) => b.onclick = () => setTurno(b.dataset.t));
 $('addProv').onclick = () => { addProv('', ''); $('provs').lastChild.querySelector('input').focus(); };
-document.addEventListener('input', (e) => { if (e.target.matches('main #formView input')) refresh(); });
+document.addEventListener('input', (e) => { if (e.target.id === 'f_efectivo_real') S.realManual = true; if (e.target.matches('main #formView input')) refresh(); });
 $('save').onclick = guardar;
 document.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => setTurno(b.dataset.pick));
-$('descartar').onclick = () => { S.sucio = false; pintarTurno(); toast('Cambios descartados.'); };
+$('descartar').onclick = () => { S.sucio = false; S.realManual = false; pintarTurno(); toast('Cambios descartados.'); };
 
 // ================= Teclado de montos =================
 const tactil = matchMedia('(pointer: coarse)').matches;
@@ -1460,6 +1475,7 @@ document.querySelectorAll('#kp button').forEach((b) => {
     else if (k === '+' || k === '-') { if (/[+\-]$/.test(v)) v = v.slice(0, -1); if (v || k === '-') v += k; }
     else if (k === '.') { const last = v.split(/[+\-]/).pop(); if (!last.includes('.')) v += last === '' ? '0.' : '.'; }
     else { if (v === '0') v = ''; v += k; }
+    if (kpT.id === 'f_efectivo_real') S.realManual = true;
     kpT.value = v; kpUpd(); refresh();
   };
 });
