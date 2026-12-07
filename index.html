@@ -115,7 +115,7 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
 .pickbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pickbtns .btn{height:56px;font-size:18px}
 .turnbadge{display:inline-block;padding:4px 12px;border-radius:99px;font-weight:700;font-size:14px;margin-bottom:8px;color:#fff;background:var(--tc,#5b3416)}
 #formView[data-t=MAÑANA]{--tc:#d4961a}#formView[data-t=TARDE]{--tc:#5b3416}#formView .editcard{border-left:6px solid var(--tc,var(--line))}
-.turn.locked{opacity:.45;cursor:not-allowed}.seg button:disabled{opacity:.4;cursor:not-allowed}
+.turn{cursor:default}.turn[aria-current=false]{opacity:.8}.turn.locked{opacity:.45;cursor:not-allowed}.seg button:disabled{opacity:.4;cursor:not-allowed}
 .lockmsg{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:light-dark(#fff4d6,#3a2d10);font-size:14px}
 .acumtot b{display:block;font-size:30px;color:#1f7a4a;font-variant-numeric:tabular-nums}.acumtot span{color:var(--mute);font-size:14px}
 .dt.acum td.ac{font-weight:700;color:#1f7a4a}.dt td.neg{color:#c0392b}.dt.acum{font-size:13px}.dt.acum th,.dt.acum td{padding:7px 5px}
@@ -177,13 +177,12 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
     <div class="card" id="dayCard">
       <h2>Resumen del día</h2>
       <div class="day" id="day"></div>
-      <p class="hint">Toca un turno para ver y corregir sus gastos.</p>
+      <p class="hint">Aquí solo se consultan los turnos. Para editar uno, selecciónalo arriba en <b>Turno</b>.</p>
     </div>
 
     <div class="card pick" id="pickCard">
-      <h2>¿Qué turno vas a capturar?</h2>
-      <p class="hint" style="margin:0 0 12px">Elige primero el turno; así no se escribe en el turno equivocado.</p>
-      <div class="pickbtns"><button class="btn" data-pick="MAÑANA">Mañana</button><button class="btn" data-pick="TARDE">Tarde</button></div>
+      <h2>↑ Elige arriba el turno que vas a capturar</h2>
+      <p class="hint" style="margin:0">Toca <b>Mañana</b> o <b>Tarde</b> en la parte de <b>Turno</b>. Solo el turno seleccionado ahí se puede editar.</p>
     </div>
 
     <div class="card editcard">
@@ -1007,12 +1006,15 @@ function pintarResumen() {
     if (row) algo = true;
     const filas = [['Corte P.V.', n(v.corte_pv)], ['Ingresos', caja], ['Egresos', eg, 'neg'], ['Efectivo real', real, 'pos']];
     const det = provs.map((p) => (p.name || 'Sin nombre') + ' ' + money.format(n(p.amount)));
-    html += '<button class="turn" data-t="' + t + '" aria-current="' + (t === S.turno) + '"><div class="t">' + TNOM[t] + '<span>' + (t === S.turno ? 'Capturando' : 'Capturar') + '</span></div>' +
+    html += '<div class="turn" data-t="' + t + '" aria-current="' + (t === S.turno) + '"><div class="t">' + TNOM[t] + '<span>' + (t === S.turno ? 'Capturando' : 'Solo consulta') + '</span></div>' +
       '<div class="kv">' + filas.map((r) => '<div' + (r[2] ? ' class="' + r[2] + '"' : '') + '>' + r[0] + '<b>' + money.format(r[1]) + '</b></div>').join('') + '</div>' +
-      '<div class="det">' + (det.length ? esc(det.join(' · ')) : 'Sin egresos capturados') + (row ? '<br>Capturó: ' + esc(quien(row)) : '') + '</div></button>';
+      '<div class="det">' + (det.length ? esc(det.join(' · ')) : 'Sin egresos capturados') + (row ? '<br>Capturó: ' + esc(quien(row)) : '') + '</div></div>';
   }
   $('day').innerHTML = (algo ? '<div class="daytot"><span>Ventas del día <b>' + money.format(ventas) + '</b></span><span>Egresos del día <b>' + money.format(egresos) + '</b></span></div>' : '') + html;
-  $('day').querySelectorAll('.turn').forEach((b) => b.onclick = () => { if (S.sucio && b.dataset.t !== S.turno) return toast('Guarda o descarta los cambios de ' + TNOM[S.turno] + ' antes de cambiar de turno.', 'bad'); setTurno(b.dataset.t); $('editTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  // Las tarjetas del resumen solo se consultan: el turno se elige únicamente con los botones de arriba
+  $('day').querySelectorAll('.turn').forEach((b) => b.onclick = () => {
+    if (b.dataset.t !== S.turno) toast('Para capturar ' + TNOM[b.dataset.t] + ', selecciónalo arriba en Turno.');
+  });
   pintarCandado();
 }
 function setTurno(t) {
