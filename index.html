@@ -118,6 +118,8 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
 .turn{cursor:default}.turn[aria-current=false]{opacity:.8}.turn.locked{opacity:.45;cursor:not-allowed}.seg button:disabled{opacity:.4;cursor:not-allowed}
 .lockmsg{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:light-dark(#fff4d6,#3a2d10);font-size:14px}
 .acumtot b{display:block;font-size:30px;color:#1f7a4a;font-variant-numeric:tabular-nums}.acumtot span{color:var(--mute);font-size:14px}
+.cbig div{grid-column:1/-1;flex-wrap:wrap;column-gap:10px}.cbig div b{margin-left:auto}.diff{margin:8px 0 0;font-weight:700;font-size:15px}.diff.ok{color:#1f7a4a}.diff.bad{color:#c0392b}.diff.mid{color:var(--mute)}
+#tabs{grid-auto-columns:minmax(0,1fr)}#tabs button{font-size:14px;padding:0 4px}
 .dt.acum td.ac{font-weight:700;color:#1f7a4a}.dt td.neg{color:#c0392b}.dt.acum{font-size:13px}.dt.acum th,.dt.acum td{padding:7px 5px}
 </style>
 </head>
@@ -155,6 +157,7 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
   <nav class="tabs hidden" id="tabs" aria-label="Secciones">
     <button data-v="captura" aria-current="true">Captura</button>
     <button data-v="acumulado" aria-current="false">Acumulado</button>
+    <button data-v="corte" aria-current="false">Corte</button>
     <button data-v="graficos" aria-current="false" class="hidden" id="tabGraf">Gráficos</button>
   </nav>
 
@@ -229,6 +232,39 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
     <div class="card">
       <div class="scroll"><table class="dt acum" id="aTabla"></table></div>
       <p class="hint">Cantidades en pesos. Solo aparecen los días que tienen efectivo real. La semana va de lunes a domingo. El acumulado suma de arriba hacia abajo dentro del periodo elegido.</p>
+    </div>
+  </section>
+
+  <section id="corteView" class="hidden">
+    <div class="card">
+      <h2>Corte semanal</h2>
+      <div class="navd" style="grid-template-columns:46px minmax(0,1fr) 46px"><button class="btn" id="cPrev" aria-label="Semana anterior">‹</button><button class="btn" id="cHoy">Semana pasada</button><button class="btn" id="cNext" aria-label="Semana siguiente">›</button></div>
+      <div class="where" id="cMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Efectivo de la semana</h2>
+      <div class="kv cbig">
+        <div class="pos">Efectivo real según la app<b id="cCalc">$0.00</b></div>
+      </div>
+      <details style="margin-top:8px"><summary class="hint">Ver por día</summary><div class="scroll"><table class="dt acum" id="cDias"></table></div></details>
+      <div style="margin-top:14px"><label for="cContado">Efectivo contado en el corte</label><input type="text" class="num" inputmode="decimal" autocomplete="off" id="cContado" placeholder="0"></div>
+      <p class="diff" id="cDiff"></p>
+    </div>
+    <div class="card">
+      <h2>Pagos con el corte</h2>
+      <p class="hint" style="margin:0 0 10px" id="cNPag"></p>
+      <div id="cPagos"></div>
+      <button class="btn" id="cAdd">+ Agregar pago</button>
+      <p class="hint">Pagos a proveedores hechos con el dinero del corte. No se restan del efectivo real de ningún día.</p>
+    </div>
+    <div class="card">
+      <div class="kv cbig">
+        <div class="neg">Total pagado<b id="cPagado">$0.00</b></div>
+        <div class="pos">Queda<b id="cQueda">$0.00</b></div>
+      </div>
+      <div style="margin-top:12px"><label for="cNota">Nota (opcional)</label><input type="text" id="cNota" autocomplete="off" placeholder="Ej. faltó pagar a…"></div>
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="btn hidden" id="cDescartar">Descartar</button><button class="btn main" id="cGuardar" style="flex:1">Guardar corte</button></div>
+      <p class="hint" id="cQuien"></p>
     </div>
   </section>
 
@@ -805,6 +841,8 @@ function supabaseApi() {
     async proveedores() { return chk(await sb.from('pagos_proveedor').select('proveedor').limit(5000)).map((r) => r.proveedor); },
     async guardar(fecha, turno, importes, proveedores) { return chk(await sb.rpc('guardar_turno', { p_fecha: fecha, p_turno: turno, p_importes: importes, p_proveedores: proveedores })); },
     async importar(lote) { return chk(await sb.rpc('importar_turnos', { p_turnos: lote })); },
+    async corte(semana) { return chk(await sb.from('cortes_semanales').select('id,semana,contado_expresion,contado,nota,actualizado_por,actualizado_en,pagos_corte(posicion,proveedor,expresion,monto)').eq('semana', semana))[0] || null; },
+    async guardarCorte(semana, contado, nota, pagos) { return chk(await sb.rpc('guardar_corte', { p_semana: semana, p_contado: contado, p_nota: nota, p_pagos: pagos })); },
     async acumulado(desde, hasta) { return chk(await sb.rpc('acumulado_efectivo', { p_desde: desde, p_hasta: hasta })); },
     async resumen(desde, hasta, agrupar) { return chk(await sb.rpc('resumen_finanzas', { p_desde: desde, p_hasta: hasta, p_agrupar: agrupar })); },
     async todos() {
@@ -829,7 +867,7 @@ async function iniciar() {
   if (S.user) await entrarApp(); else mostrarLogin();
 }
 function mostrarLogin() {
-  $('bootView').classList.add('hidden'); $('chartView').classList.add('hidden'); $('acumView').classList.add('hidden'); $('tabs').classList.add('hidden');
+  $('bootView').classList.add('hidden'); $('chartView').classList.add('hidden'); $('acumView').classList.add('hidden'); $('corteView').classList.add('hidden'); $('tabs').classList.add('hidden');
   $('loginView').classList.remove('hidden'); $('formView').classList.add('hidden'); $('foot').classList.add('hidden');
   $('openCfg').classList.add('hidden'); $('chip').textContent = 'Sin sesión';
   setTimeout(() => $('usuario').focus(), 50);
@@ -1345,15 +1383,18 @@ $('desde').onchange = $('hasta').onchange = cargarGraficos;
 // ================= Secciones =================
 function vista(v) {
   if (v !== 'captura' && S.sucio) return toast('Guarda o descarta los cambios de ' + TNOM[S.turno] + ' antes de cambiar de sección.', 'bad');
+  if (v !== 'corte' && K.sucio) return toast('Guarda o descarta los cambios del corte antes de cambiar de sección.', 'bad');
   S.vista = v;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.v === v));
   $('formView').classList.toggle('hidden', v !== 'captura');
   $('acumView').classList.toggle('hidden', v !== 'acumulado');
   $('chartView').classList.toggle('hidden', v !== 'graficos');
+  $('corteView').classList.toggle('hidden', v !== 'corte');
   $('foot').classList.toggle('hidden', v !== 'captura' || !S.turno);
   window.scrollTo(0, 0);
   if (v === 'acumulado') cargarAcumulado();
   if (v === 'graficos') abrirGraficos();
+  if (v === 'corte') { if (!K.semana) K.semana = new Date().getDay() === 0 ? lunes(todayISO()) : lunes(masDias(todayISO(), -7)); /* domingo: semana en curso; resto: semana pasada */ cargarCorte(); }
 }
 document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => vista(b.dataset.v));
 
@@ -1414,6 +1455,82 @@ $('aRango').onchange = () => {
 };
 $('aDesde').onchange = $('aHasta').onchange = cargarAcumulado;
 
+// ================= Corte semanal =================
+const K = { semana: null, prefill: null, calc: 0, sucio: false };
+function pagoRow(name, amount) {
+  const d = document.createElement('div'); d.className = 'prov';
+  d.innerHTML = '<input type="text" list="provList" placeholder="Proveedor" autocapitalize="characters" aria-label="Proveedor" value="' + esc(name || '') + '">' +
+    '<input type="text" class="num" inputmode="decimal" placeholder="Monto" aria-label="Monto" value="' + esc(amount || '') + '">' +
+    '<button class="del" aria-label="Quitar pago">×</button>';
+  d.querySelector('.del').onclick = () => { d.remove(); if (!$('cPagos').children.length) pagoRow('', ''); refreshCorte(); };
+  $('cPagos').appendChild(d); marcarTactil();
+}
+const leerPagos = () => [...$('cPagos').children].map((d) => { const i = d.querySelectorAll('input'); return { name: i[0].value.trim().toUpperCase(), amount: i[1].value.trim() }; }).filter((p) => p.name || p.amount);
+const estadoCorte = () => JSON.stringify([E.parseAmount($('cContado').value).text, $('cNota').value.trim(), claveProvs(leerPagos())]);
+async function cargarCorte() {
+  const lun = K.semana, dom = masDias(lun, 6);
+  $('cMsg').className = 'where';
+  $('cMsg').innerHTML = '<b>Semana del ' + esc(fCorta(lun)) + ' al ' + esc(fCorta(dom)) + ' ' + dom.slice(0, 4) + '</b>' + (lunes(todayISO()) === lun ? ' · semana en curso' : '');
+  $('cHoy').textContent = lun === lunes(masDias(todayISO(), -7)) ? 'Semana pasada' : 'Ir a semana pasada';
+  $('cGuardar').disabled = true;
+  try {
+    const [dias, corte] = await Promise.all([api.acumulado(lun, dom), api.corte(lun)]);
+    const filas = dias.map((r) => ({ fecha: String(r.fecha).slice(0, 10), m: +r.manana || 0, t: +r.tarde || 0 })).filter((r) => r.m || r.t);
+    K.calc = Math.round(filas.reduce((a, r) => a + r.m + r.t, 0) * 100) / 100;
+    $('cCalc').textContent = money.format(K.calc);
+    $('cDias').innerHTML = filas.length ? '<tr><th>Día</th><th>Mañana</th><th>Tarde</th><th>Total</th></tr>' + filas.map((r) => '<tr><td>' + esc(fCorta(r.fecha)) + '</td>' + celda(r.m) + celda(r.t) + celda(r.m + r.t, 'ac') + '</tr>').join('') : '<tr><td>No hay efectivo real capturado en esta semana.</td></tr>';
+    K.prefill = corte;
+    $('cContado').value = corte && corte.contado_expresion ? corte.contado_expresion : '';
+    $('cNota').value = corte && corte.nota ? corte.nota : '';
+    $('cPagos').innerHTML = '';
+    (corte ? (corte.pagos_corte || []).slice().sort((a, b) => a.posicion - b.posicion) : []).forEach((p) => pagoRow(p.proveedor, p.expresion));
+    if (!$('cPagos').children.length) pagoRow('', '');
+    $('cQuien').textContent = corte ? 'Registrado por ' + quien(corte) : 'Este corte todavía no se registra.';
+    K.base = estadoCorte(); K.sucio = false; refreshCorte();
+    $('cGuardar').disabled = false;
+  } catch (e) {
+    $('cMsg').className = 'where bad';
+    $('cMsg').textContent = esRed(e) ? 'El corte semanal necesita conexión a internet.' : mensajeError(e);
+  }
+}
+function refreshCorte() {
+  let malo = false;
+  $('corteView').querySelectorAll('input.num').forEach((i) => { const p = E.parseAmount(i.value); i.classList.toggle('err', p.kind === 'error'); if (p.kind === 'error') malo = true; });
+  const contadoTxt = E.parseAmount($('cContado').value).text, contado = n(contadoTxt);
+  const pagos = leerPagos(), pagado = pagos.reduce((a, p) => a + n(p.amount), 0);
+  const base = contadoTxt ? contado : K.calc;
+  $('cNPag').textContent = pagos.length + (pagos.length === 1 ? ' pago' : ' pagos') + ' · total ' + money.format(pagado);
+  $('cPagado').textContent = money.format(pagado);
+  $('cQueda').textContent = money.format(base - pagado);
+  const dif = Math.round((contado - K.calc) * 100) / 100, d = $('cDiff');
+  if (!contadoTxt) { d.className = 'diff mid'; d.textContent = 'Escribe el efectivo contado para compararlo. Mientras, "Queda" se calcula con el acumulado de la app.'; }
+  else if (dif === 0) { d.className = 'diff ok'; d.textContent = 'Cuadra con lo que dice la app.'; }
+  else if (dif > 0) { d.className = 'diff ok'; d.textContent = 'Sobrante: ' + money.format(dif) + ' más de lo que dice la app.'; }
+  else { d.className = 'diff bad'; d.textContent = 'Faltante: ' + money.format(-dif) + ' menos de lo que dice la app.'; }
+  K.sucio = estadoCorte() !== K.base;
+  $('cDescartar').classList.toggle('hidden', !K.sucio);
+  ['cPrev', 'cNext', 'cHoy'].forEach((id) => { $(id).disabled = K.sucio; });
+  $('cGuardar').disabled = malo || S.busy;
+}
+async function guardarCorte() {
+  if (!K.sucio) return toast('No hay cambios que guardar.');
+  const pagos = leerPagos();
+  if (pagos.some((p) => !p.name)) return toast('Falta el nombre de un proveedor en los pagos.', 'bad');
+  S.busy = true; $('cGuardar').textContent = 'Guardando…'; $('cGuardar').disabled = true;
+  try {
+    await api.guardarCorte(K.semana, E.parseAmount($('cContado').value).text, $('cNota').value.trim(), pagos.map((p) => ({ proveedor: p.name, expresion: E.parseAmount(p.amount).text || '0' })));
+    toast('Corte guardado.', 'ok'); K.sucio = false; await cargarCorte();
+  } catch (e) { toast(esRed(e) ? 'Sin conexión: el corte no se guardó. Inténtalo cuando haya internet.' : mensajeError(e), 'bad', 8000); }
+  finally { S.busy = false; $('cGuardar').textContent = 'Guardar corte'; refreshCorte(); }
+}
+$('cPrev').onclick = () => { K.semana = masDias(K.semana, -7); cargarCorte(); };
+$('cNext').onclick = () => { K.semana = masDias(K.semana, 7); cargarCorte(); };
+$('cHoy').onclick = () => { K.semana = lunes(masDias(todayISO(), -7)); cargarCorte(); };
+$('cAdd').onclick = () => { pagoRow('', ''); $('cPagos').lastChild.querySelector('input').focus(); };
+$('cGuardar').onclick = guardarCorte;
+$('cDescartar').onclick = () => { K.sucio = false; cargarCorte(); toast('Cambios descartados.'); };
+document.addEventListener('input', (e) => { if (e.target.closest('#corteView')) refreshCorte(); });
+
 // ================= Configuración =================
 $('openCfg').onclick = () => {
   $('cfgUser').textContent = S.perfil.nombre + ' (' + S.perfil.usuario + ')';
@@ -1461,7 +1578,7 @@ let kpT = null;
 function marcarTactil() { if (tactil) document.querySelectorAll('main input.num').forEach((i) => i.setAttribute('inputmode', 'none')); }
 function kpShow(input) {
   kpT = input;
-  const lab = input.dataset.c ? (S.porClave[input.dataset.c] || {}).nombre : (input.closest('.prov')?.querySelector('input')?.value || 'Proveedor') + ' · monto';
+  const lab = input.id === 'cContado' ? 'Efectivo contado' : input.dataset.c ? (S.porClave[input.dataset.c] || {}).nombre : (input.closest('.prov')?.querySelector('input')?.value || 'Proveedor') + ' · monto';
   $('kpLbl').textContent = lab || 'Monto';
   $('kp').classList.remove('hidden'); document.body.classList.add('kpOpen'); kpUpd();
   setTimeout(() => input.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
@@ -1484,7 +1601,7 @@ document.querySelectorAll('#kp button').forEach((b) => {
     else if (k === '.') { const last = v.split(/[+\-]/).pop(); if (!last.includes('.')) v += last === '' ? '0.' : '.'; }
     else { if (v === '0') v = ''; v += k; }
     if (kpT.id === 'f_efectivo_real') S.realManual = true;
-    kpT.value = v; kpUpd(); refresh();
+    kpT.value = v; kpUpd(); refresh(); if (kpT.closest('#corteView')) refreshCorte();
   };
 });
 document.addEventListener('focusin', (e) => {
