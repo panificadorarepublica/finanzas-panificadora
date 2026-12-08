@@ -246,10 +246,11 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
     <div class="card">
       <h2>Efectivo de la semana</h2>
       <div class="kv cbig">
-        <div class="pos">Efectivo real según la app<b id="cCalc">$0.00</b></div>
+        <div class="pos">Efectivo real de la semana<b id="cNeto">$0.00</b></div>
       </div>
+      <p class="hint" id="cDesglose" style="margin:6px 0 0"></p>
       <details style="margin-top:8px"><summary class="hint">Ver por día</summary><div class="scroll"><table class="dt acum" id="cDias"></table></div></details>
-      <div style="margin-top:14px"><label for="cContado">Efectivo contado en el corte</label><input type="text" class="num" inputmode="decimal" autocomplete="off" id="cContado" placeholder="0"></div>
+      <div style="margin-top:14px"><label for="cContado">Efectivo contado en el corte (antes de pagar)</label><input type="text" class="num" inputmode="decimal" autocomplete="off" id="cContado" placeholder="0"></div>
       <p class="diff" id="cDiff"></p>
     </div>
     <div class="card">
@@ -1494,7 +1495,6 @@ async function cargarCorte() {
     const [dias, corte] = await Promise.all([api.acumulado(lun, dom), api.corte(lun)]);
     const filas = dias.map((r) => ({ fecha: String(r.fecha).slice(0, 10), m: +r.manana || 0, t: +r.tarde || 0 })).filter((r) => r.m || r.t);
     K.calc = Math.round(filas.reduce((a, r) => a + r.m + r.t, 0) * 100) / 100;
-    $('cCalc').textContent = money.format(K.calc);
     $('cDias').innerHTML = filas.length ? '<tr><th>Día</th><th>Mañana</th><th>Tarde</th><th>Total</th></tr>' + filas.map((r) => '<tr><td>' + esc(fCorta(r.fecha)) + '</td>' + celda(r.m) + celda(r.t) + celda(r.m + r.t, 'ac') + '</tr>').join('') : '<tr><td>No hay efectivo real capturado en esta semana.</td></tr>';
     K.prefill = corte;
     $('cContado').value = corte && corte.contado_expresion ? corte.contado_expresion : '';
@@ -1519,6 +1519,10 @@ function refreshCorte() {
   $('cNPag').textContent = pagos.length + (pagos.length === 1 ? ' pago' : ' pagos') + ' · total ' + money.format(pagado);
   $('cPagado').textContent = money.format(pagado);
   $('cQueda').textContent = money.format(base - pagado);
+  // El número grande muestra lo que queda de la semana después del corte (se actualiza al escribir)
+  $('cNeto').textContent = money.format(base - pagado);
+  const difC = contadoTxt ? Math.round((contado - K.calc) * 100) / 100 : 0;
+  $('cDesglose').textContent = 'Juntado en los días: ' + money.format(K.calc) + (difC ? ' · ' + (difC > 0 ? 'sobrante +' : 'faltante −') + money.format(Math.abs(difC)) : '') + ' · pagado con el corte: −' + money.format(pagado);
   const dif = Math.round((contado - K.calc) * 100) / 100, d = $('cDiff');
   if (!contadoTxt) { d.className = 'diff mid'; d.textContent = 'Escribe el efectivo contado para compararlo. Mientras, "Queda" se calcula con el acumulado de la app.'; }
   else if (dif === 0) { d.className = 'diff ok'; d.textContent = 'Cuadra con lo que dice la app.'; }
