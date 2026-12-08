@@ -107,8 +107,8 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
 .tip{position:absolute;top:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.15);pointer-events:none;min-width:150px}
 .tip div{display:flex;justify-content:space-between;gap:12px}.tip b{font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}.dt{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}.dt th,.dt td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.dt th:first-child,.dt td:first-child{text-align:left}
-.tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:14px}
-.tabs button{border:0;background:transparent;border-radius:10px;height:44px;font-weight:600;font-size:15px}.tabs button[aria-current=true]{background:var(--brand);color:#fff}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:14px}
+.tabs button{flex:1 1 0;border:0;background:transparent;border-radius:10px;min-height:48px;font-weight:600;font-size:15px;line-height:1.15;padding:4px 6px}.tabs .tabgap{flex:0 0 18px;border-left:1px solid var(--line);margin:6px 0 6px 6px}.tabs button.hidden{display:none}.tabs button[aria-current=true]{background:var(--brand);color:#fff}
 .kv div.pos,.kv div.neg{grid-column:1/-1;font-weight:700;font-size:17px;border-bottom:0;border-radius:8px;padding:6px 8px;margin-top:2px}
 .kv div.pos{color:#1f7a4a;background:light-dark(#e3f4ea,#12301f)}.kv div.neg{color:#c0392b;background:light-dark(#fbe6e3,#3a1714)}
 .kv div.pos b,.kv div.neg b{font-size:19px}
@@ -119,7 +119,8 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
 .lockmsg{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:light-dark(#fff4d6,#3a2d10);font-size:14px}
 .acumtot b{display:block;font-size:30px;color:#1f7a4a;font-variant-numeric:tabular-nums}.acumtot span{color:var(--mute);font-size:14px}
 .cbig div{grid-column:1/-1;flex-wrap:wrap;column-gap:10px}.cbig div b{margin-left:auto}.diff{margin:8px 0 0;font-weight:700;font-size:15px}.diff.ok{color:#1f7a4a}.diff.bad{color:#c0392b}.diff.mid{color:var(--mute)}
-#tabs{grid-auto-columns:minmax(0,1fr)}#tabs button{font-size:14px;padding:0 4px}
+@media(max-width:430px){#tabs button{font-size:13.5px}}
+.dt.acum tr.corte td{background:light-dark(#fbe6e3,#3a1714);font-weight:600}.dt.acum tr.corte td:first-child{white-space:normal}.dt small{color:#c0392b}
 .dt.acum td.ac{font-weight:700;color:#1f7a4a}.dt td.neg{color:#c0392b}.dt.acum{font-size:13px}.dt.acum th,.dt.acum td{padding:7px 5px}
 </style>
 </head>
@@ -155,9 +156,10 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
   </section>
 
   <nav class="tabs hidden" id="tabs" aria-label="Secciones">
-    <button data-v="captura" aria-current="true">Captura</button>
+    <button data-v="captura" aria-current="true">Captura diaria</button>
+    <button data-v="corte" aria-current="false">Corte semanal</button>
+    <span class="tabgap" aria-hidden="true"></span>
     <button data-v="acumulado" aria-current="false">Acumulado</button>
-    <button data-v="corte" aria-current="false">Corte</button>
     <button data-v="graficos" aria-current="false" class="hidden" id="tabGraf">Gráficos</button>
   </nav>
 
@@ -231,7 +233,7 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
     <div class="card acumtot" id="aTot"></div>
     <div class="card">
       <div class="scroll"><table class="dt acum" id="aTabla"></table></div>
-      <p class="hint">Cantidades en pesos. Solo aparecen los días que tienen efectivo real. La semana va de lunes a domingo. El acumulado suma de arriba hacia abajo dentro del periodo elegido.</p>
+      <p class="hint">Cantidades en pesos. Solo aparecen los días que tienen efectivo real. La semana va de lunes a domingo. El acumulado suma de arriba hacia abajo dentro del periodo elegido y descuenta los pagos de cada corte semanal; si en el corte se capturó lo contado, también ajusta el sobrante o faltante.</p>
     </div>
   </section>
 
@@ -841,6 +843,7 @@ function supabaseApi() {
     async proveedores() { return chk(await sb.from('pagos_proveedor').select('proveedor').limit(5000)).map((r) => r.proveedor); },
     async guardar(fecha, turno, importes, proveedores) { return chk(await sb.rpc('guardar_turno', { p_fecha: fecha, p_turno: turno, p_importes: importes, p_proveedores: proveedores })); },
     async importar(lote) { return chk(await sb.rpc('importar_turnos', { p_turnos: lote })); },
+    async cortes(desde, hasta) { return chk(await sb.from('cortes_semanales').select('semana,contado_expresion,contado,pagos_corte(monto)').gte('semana', desde).lte('semana', hasta).order('semana')); },
     async corte(semana) { return chk(await sb.from('cortes_semanales').select('id,semana,contado_expresion,contado,nota,actualizado_por,actualizado_en,pagos_corte(posicion,proveedor,expresion,monto)').eq('semana', semana))[0] || null; },
     async guardarCorte(semana, contado, nota, pagos) { return chk(await sb.rpc('guardar_corte', { p_semana: semana, p_contado: contado, p_nota: nota, p_pagos: pagos })); },
     async acumulado(desde, hasta) { return chk(await sb.rpc('acumulado_efectivo', { p_desde: desde, p_hasta: hasta })); },
@@ -1421,25 +1424,39 @@ async function cargarAcumulado() {
   if (!desde || desde > hasta) { $('aMsg').textContent = 'Elige las semanas.'; return; }
   $('aMsg').className = 'where'; $('aMsg').textContent = 'Cargando…';
   try {
-    const filas = (await api.acumulado(desde, hasta)).map((r) => ({ fecha: String(r.fecha).slice(0, 10), m: +r.manana || 0, t: +r.tarde || 0 })).filter((r) => r.m || r.t);
+    const [dias, cortes] = await Promise.all([api.acumulado(desde, hasta), api.cortes(masDias(lunes(desde), 0), hasta)]);
+    const filas = dias.map((r) => ({ fecha: String(r.fecha).slice(0, 10), m: +r.manana || 0, t: +r.tarde || 0 })).filter((r) => r.m || r.t);
+    // Cortes cuya semana termina dentro del periodo
+    const cs = cortes.filter((c) => { const dom = masDias(String(c.semana).slice(0, 10), 6); return dom >= desde && dom <= hasta; })
+      .map((c) => ({ semana: String(c.semana).slice(0, 10), contado: c.contado_expresion ? +c.contado : null, pagos: (c.pagos_corte || []).reduce((x, p) => x + +p.monto, 0) }));
+    const realSemana = (lun) => filas.filter((r) => lunes(r.fecha) === lun).reduce((x, r) => x + r.m + r.t, 0);
     const f = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
     $('aMsg').textContent = 'Del ' + f(desde) + ' al ' + f(hasta);
-    let acum = 0, html;
+    let acum = 0, totReal = 0, totPagos = 0, totDif = 0, html;
+    const ajustes = (c) => { const dif = c.contado === null ? 0 : Math.round((c.contado - realSemana(c.semana)) * 100) / 100; return { dif, pagos: c.pagos }; };
     if (A.modo === 'dia') {
-      html = '<tr><th>Día</th><th>Mañana</th><th>Tarde</th><th>Total</th><th>Acumulado</th></tr>' + filas.map((r) => {
-        const tot = r.m + r.t; acum += tot;
-        return '<tr><td>' + esc(fCorta(r.fecha)) + '</td>' + celda(r.m) + celda(r.t) + celda(tot) + celda(acum, 'ac') + '</tr>';
+      const eventos = [...filas.map((r) => ({ k: r.fecha + '0', r })), ...cs.map((c) => ({ k: masDias(c.semana, 6) + '1', c }))].sort((x, y) => (x.k < y.k ? -1 : 1));
+      html = '<tr><th>Día</th><th>Mañana</th><th>Tarde</th><th>Total</th><th>Acumulado</th></tr>' + eventos.map((e) => {
+        if (e.r) { const tot = e.r.m + e.r.t; acum += tot; totReal += tot; return '<tr><td>' + esc(fCorta(e.r.fecha)) + '</td>' + celda(e.r.m) + celda(e.r.t) + celda(tot) + celda(acum, 'ac') + '</tr>'; }
+        const { dif, pagos } = ajustes(e.c); let h = '';
+        if (dif) { acum += dif; totDif += dif; h += '<tr class="corte"><td colspan="3">Corte ' + esc(fCorta(e.c.semana)) + ': ' + (dif > 0 ? 'sobrante' : 'faltante') + ' al contar</td>' + celda(dif) + celda(acum, 'ac') + '</tr>'; }
+        acum -= pagos; totPagos += pagos;
+        h += '<tr class="corte"><td colspan="3">Pagos con el corte ' + esc(fCorta(e.c.semana)) + ' – ' + esc(fCorta(masDias(e.c.semana, 6))) + '</td>' + celda(-pagos) + celda(acum, 'ac') + '</tr>';
+        return h;
       }).join('');
     } else {
       const sem = new Map();
       for (const r of filas) { const k = lunes(r.fecha); const x = sem.get(k) || { dias: 0, tot: 0 }; x.dias++; x.tot += r.m + r.t; sem.set(k, x); }
-      html = '<tr><th>Semana</th><th>Días</th><th>Total</th><th>Acumulado</th></tr>' + [...sem.entries()].map(([k, x]) => {
-        acum += x.tot;
-        return '<tr><td>' + esc(fCorta(k) + ' – ' + fCorta(masDias(k, 6))) + '</td><td>' + x.dias + '</td>' + celda(x.tot) + celda(acum, 'ac') + '</tr>';
+      for (const c of cs) if (!sem.has(c.semana)) sem.set(c.semana, { dias: 0, tot: 0 });
+      const fSem = (k) => { const a = new Date(k + 'T12:00:00'), b = new Date(masDias(k, 6) + 'T12:00:00'); return a.getMonth() === b.getMonth() ? a.getDate() + '–' + b.getDate() + ' ' + MESC[b.getMonth()] : a.getDate() + ' ' + MESC[a.getMonth()] + '–' + b.getDate() + ' ' + MESC[b.getMonth()]; };
+      html = '<tr><th>Semana</th><th>Real</th><th>Pagos</th><th>Queda</th><th>Acum.</th></tr>' + [...sem.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1)).map(([k, x]) => {
+        const c = cs.find((z) => z.semana === k); const { dif, pagos } = c ? ajustes(c) : { dif: 0, pagos: 0 };
+        const queda = x.tot + dif - pagos; acum += queda; totReal += x.tot; totPagos += pagos; totDif += dif;
+        return '<tr><td>' + esc(fSem(k)) + (dif ? '<br><small>' + (dif > 0 ? 'sobrante ' : 'faltante ') + esc(pesos.format(Math.abs(dif))) + '</small>' : '') + '</td>' + celda(x.tot) + celda(pagos ? -pagos : 0) + celda(queda) + celda(acum, 'ac') + '</tr>';
       }).join('');
     }
-    $('aTabla').innerHTML = filas.length ? html : '<tr><td>No hay días con efectivo real en estas semanas.</td></tr>';
-    $('aTot').innerHTML = '<span>Efectivo real acumulado</span><b' + (acum < 0 ? ' style="color:#c0392b"' : '') + '>' + money.format(acum) + '</b><span>' + filas.length + (filas.length === 1 ? ' día' : ' días') + ' con efectivo real</span>';
+    $('aTabla').innerHTML = filas.length || cs.length ? html : '<tr><td>No hay días con efectivo real en estas semanas.</td></tr>';
+    $('aTot').innerHTML = '<span>Efectivo acumulado después de pagos</span><b' + (acum < 0 ? ' style="color:#c0392b"' : '') + '>' + money.format(acum) + '</b><span>Efectivo real ' + money.format(totReal) + (totDif ? ' · ' + (totDif > 0 ? 'sobrantes +' : 'faltantes −') + money.format(Math.abs(totDif)) : '') + ' · pagos con cortes −' + money.format(totPagos) + ' · ' + filas.length + (filas.length === 1 ? ' día' : ' días') + ' con efectivo real</span>';
   } catch (e) {
     $('aMsg').className = 'where bad';
     $('aMsg').textContent = esRed(e) ? 'El acumulado necesita conexión a internet.' : mensajeError(e);
