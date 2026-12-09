@@ -341,13 +341,13 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
       <p class="lockmsg hidden" id="pLock">Tienes cambios sin guardar en este día. Guarda o descarta para cambiar de día o de sección.</p>
     </div>
 
-    <div class="card sug" id="pSug"></div>
+    <div class="card sug hidden" id="pSug"></div>
 
     <div class="card editcard prodcard">
       <h2>Producción del día <span class="hint" style="font-weight:400">(en tablas)</span></h2>
       <div class="grid" id="pCampos"></div>
       <div style="margin-top:12px"><label for="pNota">Nota (opcional)</label><input type="text" id="pNota" autocomplete="off" placeholder="Ej. se descompuso el horno, día festivo…"></div>
-      <p class="hint">Escribe tablas; se aceptan medias (<code>15.5</code>) y sumas (<code>8+4</code>). 1 tabla = 20 bolillos. <b>Pedido</b> se cuenta aparte del vendido en mostrador.</p>
+      <p class="hint">Escribe tablas; se aceptan medias (<code>15.5</code>) y sumas (<code>8+4</code>). 1 tabla = 20 bolillos. <b>Pedido</b> se cuenta aparte: no entra en Producido.</p>
     </div>
 
     <div class="card">
@@ -379,12 +379,19 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
         <div><label for="hDesde">Desde</label><input type="date" id="hDesde"></div>
         <div><label for="hHasta">Hasta</label><input type="date" id="hHasta"></div>
       </div>
+      <div style="margin-top:12px"><label for="hDia">Día de la semana</label>
+        <select id="hDia">
+          <option value="" selected>Todos los días</option>
+          <option value="1">Solo lunes</option><option value="2">Solo martes</option><option value="3">Solo miércoles</option><option value="4">Solo jueves</option>
+          <option value="5">Solo viernes</option><option value="6">Solo sábados</option><option value="0">Solo domingos</option>
+        </select>
+      </div>
       <div class="where" id="hMsg"></div>
     </div>
     <div class="kpis" id="hKpis"></div>
     <div class="card">
       <div class="scroll"><table class="dt prod" id="hTabla"></table></div>
-      <p class="hint">Cantidades en tablas. <b>Vendido</b> = mañana + tarde + precocido − sobró. <b>Total</b> = vendido + pedidos. En la vista por día, toca una fecha para abrirla en Captura.</p>
+      <p class="hint">Cantidades en tablas. <b>Producido</b> = mañana + tarde + crudo. <b>Total</b> = producido + pedidos. En la vista por día, toca una fecha para abrirla en Captura.</p>
     </div>
   </section>
 
@@ -431,7 +438,7 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
       <h2>Comparar años (promedio diario por mes)</h2>
       <label>Dato</label>
       <div class="seg segPY" role="group" aria-label="Dato a comparar" style="grid-template-columns:repeat(3,1fr)">
-        <button data-k="vendido" aria-pressed="false">Vendido</button><button data-k="pedido" aria-pressed="false">Pedidos</button><button data-k="total" aria-pressed="true">Total</button>
+        <button data-k="producido" aria-pressed="false">Producido</button><button data-k="pedido" aria-pressed="false">Pedidos</button><button data-k="total" aria-pressed="true">Total</button>
       </div>
       <div class="legend" id="g3Leg" style="margin-top:12px"></div>
       <div class="chartbox"><svg id="g3" role="img" aria-label="Comparativo por año"></svg><div class="tip hidden"></div></div>
@@ -451,7 +458,7 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
 
 <footer id="pfoot" class="hidden">
   <div class="in">
-    <div class="sum"><span>Total con pedidos</span><b id="pSumVal">0 tablas</b><span id="pSumSub"></span></div>
+    <div class="sum"><span>Producido</span><b id="pSumVal">0 tablas</b><span id="pSumSub"></span></div>
     <button class="btn hidden" id="pDescartar">Descartar</button>
     <button class="btn main" id="pSave" disabled>Guardar</button>
   </div>
@@ -997,7 +1004,7 @@ function supabaseApi() {
     async prodTodo() {
       const out = [];
       for (let i = 0; ; i += 1000) {
-        const r = chk(await sb.from('produccion_bolillo').select('fecha,manana,tarde,precocido,pedido,sobro,falto,nota,origen,actualizado_por,actualizado_en').order('fecha').range(i, i + 999));
+        const r = chk(await sb.from('produccion_bolillo').select('fecha,sobrante_ayer,crudo,manana,tarde,pedido,nota,origen,actualizado_por,actualizado_en').order('fecha').range(i, i + 999));
         out.push(...r); if (r.length < 1000) break;
       }
       return out;
@@ -1720,8 +1727,9 @@ $('cDescartar').onclick = () => { K.sucio = false; cargarCorte(); toast('Cambios
 document.addEventListener('input', (e) => { if (e.target.closest('#corteView')) refreshCorte(); });
 
 // ================= Producción de bolillo (prueba piloto) =================
-// Cantidades en tablas (1 tabla = 20 bolillos). Vendido = mañana + tarde + precocido − sobró; los pedidos van aparte.
-const PCAMPOS = [['manana', 'Mañana (7 a 2)'], ['tarde', 'Tarde (2 a 7)'], ['precocido', 'Precocido'], ['pedido', 'Pedido'], ['sobro', 'Sobró'], ['falto', 'Faltó']];
+// Cantidades en tablas (1 tabla = 20 bolillos). Producido = mañana + tarde + crudo; los pedidos van aparte.
+const PCAMPOS = [['sobrante_ayer', 'Tablas horneadas sobrantes (ayer)'], ['crudo', 'Crudo para hornear (tablas)'], ['manana', 'Producción mañana'], ['tarde', 'Producción tarde'], ['pedido', 'Pedido']];
+const PNUM = PCAMPOS.map(([k]) => k);
 const PNOM = Object.fromEntries(PCAMPOS);
 const P = { todo: new Map(), cargado: false, prefill: null, sucio: false, busy: false };
 const tablas = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
@@ -1729,7 +1737,7 @@ const tb = (v) => tablas.format(v) + (Math.abs(v) === 1 ? ' tabla' : ' tablas');
 const bol = (v) => new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 }).format(v * 20) + ' bolillos';
 const colaP = () => local.get('colaP', []);
 const pVal = (r, k) => +((r && r[k]) || 0);
-const pVendido = (r) => pVal(r, 'manana') + pVal(r, 'tarde') + pVal(r, 'precocido') - pVal(r, 'sobro');
+const pProducido = (r) => pVal(r, 'manana') + pVal(r, 'tarde') + pVal(r, 'crudo');
 const tieneProd = () => !!S.perfil && (S.perfil.rol === 'admin' || (S.perfil.modulos || []).includes('produccion'));
 
 async function cargarProduccion(forzar) {
@@ -1766,7 +1774,7 @@ function pintarDiaProd() {
   $('pCampos').innerHTML = PCAMPOS.map(([k]) => pCampo(k, r && r[k])).join('');
   $('pNota').value = (r && r.nota) || '';
   $('pQuien').textContent = r && !r.pendiente && r.actualizado_por ? 'Última modificación: ' + quien(r) : '';
-  marcarTactil(); pintarSugerencia(); P.sucio = false; refreshProd();
+  marcarTactil(); P.sucio = false; refreshProd();
 }
 function leerProd() {
   const o = {}; let malo = false;
@@ -1783,19 +1791,19 @@ function leerProd() {
 function refreshProd() {
   if (!$('p_manana')) return;
   const { o, malo } = leerProd();
-  const vend = pVendido(o), tot = vend + o.pedido;
+  const prod = pProducido(o), tot = prod + o.pedido;
   $('pRes').innerHTML =
-    '<div>Mañana<b>' + tb(o.manana) + '</b></div><div>Tarde<b>' + tb(o.tarde) + '</b></div>' +
-    (o.precocido ? '<div>Precocido<b>' + tb(o.precocido) + '</b></div>' : '') +
-    (o.sobro ? '<div class="neg">Sobró<b>−' + tb(o.sobro) + '</b></div>' : '') +
-    '<div class="pos">Vendido en mostrador<b>' + tb(vend) + '</b></div>' +
+    '<div>Sobrantes de ayer (horneadas)<b>' + tb(o.sobrante_ayer) + '</b></div>' +
+    '<div>Crudo para hornear<b>' + tb(o.crudo) + '</b></div>' +
+    '<div>Producción mañana<b>' + tb(o.manana) + '</b></div><div>Producción tarde<b>' + tb(o.tarde) + '</b></div>' +
+    '<div class="pos">Producido (mañana + tarde + crudo)<b>' + tb(prod) + '</b></div>' +
+    '<div>Disponible con sobrantes de ayer<b>' + tb(prod + o.sobrante_ayer) + '</b></div>' +
     '<div>Pedidos (aparte)<b>' + tb(o.pedido) + '</b></div>' +
     '<div class="pos">Total con pedidos<b>' + tb(tot) + '</b></div>' +
-    '<div>Equivale a<b>' + bol(tot) + '</b></div>' +
-    '<div>Tablas por hora (vendido ÷ 12)<b>' + tablas.format(vend / 12) + '</b></div>' +
-    (o.falto ? '<div class="neg">Faltó<b>' + tb(o.falto) + '</b></div>' : '');
-  $('pSumVal').textContent = tb(tot);
-  $('pSumSub').textContent = 'Vendido ' + tablas.format(vend) + ' · pedidos ' + tablas.format(o.pedido);
+    '<div>Equivale a<b>' + bol(tot) + '</b></div>';
+  $('pSumVal').textContent = tb(prod);
+  $('pSumSub').textContent = 'Pedidos ' + tablas.format(o.pedido) + ' · total ' + tablas.format(tot);
+  // La sugerencia (pintarSugerencia) está apagada por ahora a petición de PANI; para volver a mostrarla: quitar 'hidden' de #pSug y llamar pintarSugerencia(o) aquí.
   const base = P.prefill || {};
   const sucio = PCAMPOS.some(([k]) => o[k] !== pVal(base, k)) || o.nota !== (base.nota || '');
   P.sucio = sucio;
@@ -1804,34 +1812,81 @@ function refreshProd() {
   $('pDescartar').classList.toggle('hidden', !sucio);
   $('pSave').disabled = malo || P.busy || !!P.error;
 }
-// Sugerencia: promedio de los últimos 4 días iguales (mismo día de la semana) con captura en las 8 semanas anteriores
-function pintarSugerencia() {
+// ---------- Predicción ----------
+// Fechas especiales: se predicen con lo de esa misma fecha en años anteriores.
+function pascua(y) { // Domingo de Pascua (calendario gregoriano)
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return y + '-' + String(mes).padStart(2, '0') + '-' + String(dia).padStart(2, '0');
+}
+const ESPECIALES = [
+  { nombre: '12 de diciembre', fecha: (y) => y + '-12-12' },
+  { nombre: '24 de diciembre', fecha: (y) => y + '-12-24' },
+  { nombre: '31 de diciembre', fecha: (y) => y + '-12-31' },
+  { nombre: 'Jueves Santo', fecha: (y) => masDias(pascua(y), -3) },
+  { nombre: 'Viernes Santo', fecha: (y) => masDias(pascua(y), -2) },
+];
+const especialDe = (iso) => ESPECIALES.find((e) => e.fecha(+iso.slice(0, 4)) === iso) || null;
+const conProd = (r) => r && pProducido(r) > 0;
+function prediccion(iso) {
+  const esp = especialDe(iso);
+  let refs = [], omitidas = [], sinProd = [];
+  if (esp) {
+    const anios = new Set([...P.todo.keys()].map((f) => +f.slice(0, 4)));
+    for (let y = +iso.slice(0, 4) - 1; y >= 2019; y--) {
+      const f = esp.fecha(y), r = P.todo.get(f);
+      if (conProd(r)) refs.push({ f, r });
+      else if (anios.has(y) && P.todo.has(masDias(f, -1)) && P.todo.has(masDias(f, 1))) sinProd.push(y); // hubo datos ese año alrededor de la fecha, pero ese día no
+    }
+  } else {
+    for (let k = 1; k <= 4; k++) {
+      const f = masDias(iso, -7 * k), r = P.todo.get(f);
+      if (especialDe(f)) { if (conProd(r)) omitidas.push(f); continue; }
+      if (conProd(r)) refs.push({ f, r });
+    }
+  }
+  if (!refs.length) return { esp, refs, omitidas, sinProd };
+  const prom = (fn) => refs.reduce((a, x) => a + fn(x.r), 0) / refs.length;
+  const base = prom(pProducido), man = prom((r) => pVal(r, 'manana')), tar = prom((r) => pVal(r, 'tarde'));
+  return { esp, refs, omitidas, sinProd, base, man, tar };
+}
+// Sugerencia = promedio de producido (mañana + tarde + crudo, sin pedidos) de los mismos días de las 4 semanas pasadas
+//              − tablas horneadas sobrantes de ayer − crudo para hornear. En fechas especiales, promedio de años anteriores.
+function pintarSugerencia(o) {
   const iso = $('pFecha').value, d = new Date(iso + 'T12:00:00');
   const nombreDia = d.toLocaleDateString('es-MX', { weekday: 'long' });
   const plural = /[sS]$/.test(nombreDia) ? nombreDia : nombreDia + 's';
-  const prev = [];
-  for (let k = 1; k <= 8 && prev.length < 4; k++) { const r = P.todo.get(masDias(iso, -7 * k)); if (r && (pVendido(r) || pVal(r, 'pedido'))) prev.push(r); }
-  const prom = (rs, f) => rs.reduce((a, r) => a + f(r), 0) / rs.length;
   const r1 = (v) => Math.round(v * 2) / 2; // a la media tabla
-  let html = '<h2>Sugerencia para el ' + esc(nombreDia) + '</h2>';
-  if (prev.length >= 2) {
-    const v = prom(prev, pVendido), pe = prom(prev, (r) => pVal(r, 'pedido'));
-    html += '<div class="big">~' + tablas.format(r1(v)) + ' tablas</div>' +
-      '<p>Mañana ~' + tablas.format(r1(prom(prev, (r) => pVal(r, 'manana')))) + ' · Tarde ~' + tablas.format(r1(prom(prev, (r) => pVal(r, 'tarde')))) + (pe ? ' · más pedidos ~' + tablas.format(r1(pe)) : '') + '</p>' +
-      '<p class="hint">Promedio de vendido en mostrador de los últimos ' + prev.length + ' ' + esc(plural) + ': ' + prev.map((r) => tablas.format(pVendido(r))).join(', ') + '.</p>';
+  const fc = (f) => fCorta(f) + (f.slice(0, 4) !== iso.slice(0, 4) ? ' ' + f.slice(0, 4) : '');
+  const p = prediccion(iso);
+  let html = '<h2>' + (p.esp ? 'Sugerencia para ' + esc(p.esp.nombre) : 'Sugerencia para el ' + esc(nombreDia)) + '</h2>';
+  if (p.refs.length) {
+    const sob = (o && o.sobrante_ayer) || 0, cru = (o && o.crudo) || 0;
+    const producir = Math.max(0, p.base - sob - cru);
+    const pm = p.man + p.tar ? p.man / (p.man + p.tar) : 0.5;
+    html += '<div class="big">Producir ~' + tablas.format(r1(producir)) + ' tablas</div>' +
+      '<p>Mañana ~' + tablas.format(r1(producir * pm)) + ' · Tarde ~' + tablas.format(r1(producir * (1 - pm))) + ' <span class="hint">(sin pedidos)</span></p>' +
+      '<div class="kv" style="margin-top:8px">' +
+      '<div>' + (p.esp ? 'Promedio de ' + esc(p.esp.nombre) + ' en años anteriores' : 'Promedio de los últimos ' + p.refs.length + ' ' + esc(p.refs.length === 1 ? nombreDia : plural)) + '<b>' + tablas.format(Math.round(p.base * 10) / 10) + '</b></div>' +
+      '<div>− Sobrantes de ayer<b>' + tablas.format(sob) + '</b></div><div>− Crudo para hornear<b>' + tablas.format(cru) + '</b></div></div>' +
+      '<p class="hint">' + (p.esp ? 'Fecha especial: se usa lo producido (mañana + tarde + crudo) ese día en años anteriores' : 'Producido (mañana + tarde + crudo) de los mismos días de las 4 semanas pasadas') + ': ' +
+      p.refs.map((x) => esc(fc(x.f)) + ' = ' + tablas.format(pProducido(x.r))).join(' · ') + '.' +
+      (p.sinProd.length ? ' Sin producción registrada en ' + p.sinProd.join(', ') + '.' : '') +
+      (p.omitidas.length ? ' Se omitió ' + p.omitidas.map((f) => esc(fc(f))).join(', ') + ' por ser fecha especial.' : '') + '</p>';
+  } else if (p.esp) {
+    html += p.sinProd.length ? '<p>Fecha especial: en años anteriores no se registró producción de bolillo este día (' + p.sinProd.join(', ') + ').</p>'
+      : '<p class="hint">Fecha especial: todavía no hay datos de ' + esc(p.esp.nombre) + ' en años anteriores.</p>';
   } else {
-    // Sin capturas recientes: referencia del mismo mes y día de la semana del año más reciente con datos
+    // Sin capturas en las 4 semanas pasadas: referencia del mismo mes y día de la semana del año más reciente con datos
     let ref = null;
     for (let y = d.getFullYear() - 1; y >= 2019 && !ref; y--) {
-      const rs = [...P.todo.values()].filter((r) => { const f = String(r.fecha).slice(0, 10); const x = new Date(f + 'T12:00:00'); return x.getFullYear() === y && x.getMonth() === d.getMonth() && x.getDay() === d.getDay() && pVendido(r); });
+      const rs = [...P.todo.values()].filter((r) => { const x = new Date(String(r.fecha).slice(0, 10) + 'T12:00:00'); return x.getFullYear() === y && x.getMonth() === d.getMonth() && x.getDay() === d.getDay() && conProd(r) && !especialDe(String(r.fecha).slice(0, 10)); });
       if (rs.length) ref = { y, rs };
     }
-    if (ref) html += '<div class="big">~' + tablas.format(r1(prom(ref.rs, pVendido))) + ' tablas</div><p>Mañana ~' + tablas.format(r1(prom(ref.rs, (r) => pVal(r, 'manana')))) + ' · Tarde ~' + tablas.format(r1(prom(ref.rs, (r) => pVal(r, 'tarde')))) + '</p>' +
-      '<p class="hint">Todavía no hay suficientes ' + esc(plural) + ' capturados en las últimas semanas. Referencia: promedio de vendido de los ' + esc(plural) + ' de ' + MESC[d.getMonth()] + ' ' + ref.y + ' (' + ref.rs.length + ' días).</p>';
-    else html += '<p class="hint">Aún no hay datos para sugerir. Se calcula con los últimos 4 ' + esc(plural) + ' capturados.</p>';
+    if (ref) html += '<p>Todavía no hay ' + esc(plural) + ' capturados en las últimas 4 semanas.</p><p class="hint">Referencia: los ' + esc(plural) + ' de ' + MESC[d.getMonth()] + ' ' + ref.y + ' se produjeron en promedio ' + tablas.format(Math.round((ref.rs.reduce((a, r) => a + pProducido(r), 0) / ref.rs.length) * 10) / 10) + ' tablas (mañana + tarde + crudo, ' + ref.rs.length + ' días).</p>';
+    else html += '<p class="hint">Aún no hay datos para sugerir. Se calcula con los mismos días de las 4 semanas pasadas.</p>';
   }
-  const hace = P.todo.get(masDias(iso, -364));
-  if (hace) html += '<p class="hint">Hace un año (' + esc(fCorta(masDias(iso, -364))) + ' ' + masDias(iso, -364).slice(0, 4) + '): vendido ' + tablas.format(pVendido(hace)) + (pVal(hace, 'pedido') ? ', pedidos ' + tablas.format(pVal(hace, 'pedido')) : '') + '.</p>';
   $('pSug').innerHTML = html;
 }
 async function guardarProd() {
@@ -1886,16 +1941,17 @@ function periodoDe(iso, g) {
   if (g === 'week') return lunes(iso);
   return iso;
 }
-function agrupar(desde, hasta, g) {
+function agrupar(desde, hasta, g, dia) {
   const m = new Map();
   for (const [f, r] of P.todo) {
     if (f < desde || f > hasta) continue;
+    if (dia != null && dia !== '' && new Date(f + 'T12:00:00').getDay() !== +dia) continue;
     const k = periodoDe(f, g);
-    const x = m.get(k) || { periodo: k, dias: 0, manana: 0, tarde: 0, precocido: 0, sobro: 0, falto: 0, pedido: 0, vendido: 0 };
-    x.dias++; for (const c of ['manana', 'tarde', 'precocido', 'sobro', 'falto', 'pedido']) x[c] += pVal(r, c);
-    x.vendido += pVendido(r); m.set(k, x);
+    const x = m.get(k) || { periodo: k, dias: 0, sobrante_ayer: 0, crudo: 0, manana: 0, tarde: 0, pedido: 0, producido: 0 };
+    x.dias++; for (const c of PNUM) x[c] += pVal(r, c);
+    x.producido += pProducido(r); m.set(k, x);
   }
-  return [...m.values()].map((x) => ({ ...x, total: x.vendido + x.pedido })).sort((a, b) => (a.periodo < b.periodo ? -1 : 1));
+  return [...m.values()].map((x) => ({ ...x, total: x.producido + x.pedido })).sort((a, b) => (a.periodo < b.periodo ? -1 : 1));
 }
 function etiquetaP(iso, g, largo) {
   const [y, m, d] = iso.split('-').map(Number);
@@ -1928,20 +1984,20 @@ function pintarHistorial() {
   const [desde, hasta] = rangoHist();
   if (!desde || !hasta || desde > hasta) { $('hMsg').textContent = 'Elige un rango de fechas válido.'; return; }
   const f = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
-  const filas = agrupar(desde, hasta, H.g);
+  const dia = $('hDia').value;
+  const filas = agrupar(desde, hasta, H.g, dia);
   const dias = filas.reduce((a, r) => a + r.dias, 0);
   $('hMsg').className = 'where' + (P.error ? ' bad' : '');
-  $('hMsg').textContent = P.error || ('Del ' + f(desde) + ' al ' + f(hasta) + ' · ' + dias + (dias === 1 ? ' día' : ' días') + ' con datos');
-  const T = filas.reduce((a, r) => { for (const k of ['manana', 'tarde', 'precocido', 'sobro', 'falto', 'pedido', 'vendido', 'total']) a[k] = (a[k] || 0) + r[k]; return a; }, {});
-  const hornea = (T.manana || 0) + (T.tarde || 0) + (T.precocido || 0);
-  $('hKpis').innerHTML = dias ? kpi('Vendido en mostrador', tb(T.vendido), 'Promedio ' + tablas.format(T.vendido / dias) + ' por día', 'var(--s1)') + kpi('Pedidos', tb(T.pedido), 'Promedio ' + tablas.format(T.pedido / dias) + ' por día', 'var(--s2)') +
-    kpi('Total con pedidos', tb(T.total), bol(T.total), 'var(--s3)') + kpi('Sobró', tb(T.sobro), (hornea ? tablas.format((100 * T.sobro) / hornea) : '0') + '% de lo horneado · faltó ' + tablas.format(T.falto)) : '';
+  $('hMsg').textContent = P.error || ('Del ' + f(desde) + ' al ' + f(hasta) + ' · ' + dias + (dias === 1 ? ' día' : ' días') + ' con datos' + (dia !== '' ? ' · ' + $('hDia').selectedOptions[0].textContent.toLowerCase() : ''));
+  const T = filas.reduce((a, r) => { for (const k of [...PNUM, 'producido', 'total']) a[k] = (a[k] || 0) + r[k]; return a; }, {});
+  $('hKpis').innerHTML = dias ? kpi('Producido', tb(T.producido), 'Mañana + tarde + crudo · promedio ' + tablas.format(T.producido / dias) + ' por día', 'var(--s1)') + kpi('Pedidos', tb(T.pedido), 'Promedio ' + tablas.format(T.pedido / dias) + ' por día', 'var(--s2)') +
+    kpi('Total con pedidos', tb(T.total), bol(T.total), 'var(--s3)') + kpi('Sobrantes de ayer', tb(T.sobrante_ayer), (T.producido ? tablas.format((100 * T.sobrante_ayer) / T.producido) : '0') + '% de lo producido') : '';
   if (!filas.length) { $('hTabla').innerHTML = '<tr><td>No hay producción capturada en este periodo.</td></tr>'; return; }
   const c = (v) => '<td>' + tablas.format(v) + '</td>';
   const porDia = H.g === 'day';
-  $('hTabla').innerHTML = '<tr><th>' + (porDia ? 'Día' : 'Periodo') + '</th><th>Mañana</th><th>Tarde</th><th>Preco.</th><th>Sobró</th><th>Vendido</th><th>Pedido</th><th>Total</th>' + (porDia ? '' : '<th>Días</th><th>Prom./día</th>') + '</tr>' +
-    filas.slice().reverse().map((r) => '<tr' + (porDia ? ' class="click" data-f="' + r.periodo + '"' : '') + '><td>' + esc(etiquetaP(r.periodo, H.g, true)) + (porDia && (P.todo.get(r.periodo) || {}).nota ? ' ✎' : '') + '</td>' + c(r.manana) + c(r.tarde) + c(r.precocido) + c(r.sobro) + c(r.vendido) + c(r.pedido) + '<td class="tot">' + tablas.format(r.total) + '</td>' + (porDia ? '' : '<td>' + r.dias + '</td><td>' + tablas.format(r.total / r.dias) + '</td>') + '</tr>').join('') +
-    '<tr class="sum"><td>Total</td>' + c(T.manana) + c(T.tarde) + c(T.precocido) + c(T.sobro) + c(T.vendido) + c(T.pedido) + '<td class="tot">' + tablas.format(T.total) + '</td>' + (porDia ? '' : '<td>' + dias + '</td><td>' + tablas.format(T.total / dias) + '</td>') + '</tr>';
+  $('hTabla').innerHTML = '<tr><th>' + (porDia ? 'Día' : 'Periodo') + '</th><th>Sobr. ayer</th><th>Crudo</th><th>Mañana</th><th>Tarde</th><th>Producido</th><th>Pedido</th><th>Total</th>' + (porDia ? '' : '<th>Días</th><th>Prom./día</th>') + '</tr>' +
+    filas.slice().reverse().map((r) => '<tr' + (porDia ? ' class="click" data-f="' + r.periodo + '"' : '') + '><td>' + esc(etiquetaP(r.periodo, H.g, true)) + (porDia && (P.todo.get(r.periodo) || {}).nota ? ' ✎' : '') + '</td>' + c(r.sobrante_ayer) + c(r.crudo) + c(r.manana) + c(r.tarde) + c(r.producido) + c(r.pedido) + '<td class="tot">' + tablas.format(r.total) + '</td>' + (porDia ? '' : '<td>' + r.dias + '</td><td>' + tablas.format(r.total / r.dias) + '</td>') + '</tr>').join('') +
+    '<tr class="sum"><td>Total</td>' + c(T.sobrante_ayer) + c(T.crudo) + c(T.manana) + c(T.tarde) + c(T.producido) + c(T.pedido) + '<td class="tot">' + tablas.format(T.total) + '</td>' + (porDia ? '' : '<td>' + dias + '</td><td>' + tablas.format(T.total / dias) + '</td>') + '</tr>';
   $('hTabla').querySelectorAll('tr.click').forEach((tr) => tr.onclick = () => { $('pFecha').value = tr.dataset.f; vista('p_captura'); });
 }
 document.querySelectorAll('.segPH button').forEach((b) => b.onclick = () => { H.g = b.dataset.g; document.querySelectorAll('.segPH button').forEach((x) => x.setAttribute('aria-pressed', x === b)); pintarHistorial(); });
@@ -1952,11 +2008,11 @@ $('hRango').onchange = () => {
   if ((v === 'todo' || v === 'anioant' || v === 'anio') && H.g === 'day') { H.g = 'month'; document.querySelectorAll('.segPH button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.g === 'month')); }
   pintarHistorial();
 };
-$('hDesde').onchange = $('hHasta').onchange = pintarHistorial;
+$('hDesde').onchange = $('hHasta').onchange = $('hDia').onchange = pintarHistorial;
 
 // ---------- Gráficos ----------
-const GP = { g: 'week', modo: 'suma', vis1: new Set(['vendido', 'pedido', 'total']), vis2: new Set(['vendido', 'pedido']), k3: 'total', vis3: null };
-const SP = [{ k: 'vendido', nombre: 'Vendido', c: 'var(--s1)' }, { k: 'pedido', nombre: 'Pedidos', c: 'var(--s2)' }, { k: 'total', nombre: 'Total con pedidos', c: 'var(--s3)' }];
+const GP = { g: 'week', modo: 'suma', vis1: new Set(['producido', 'pedido', 'total']), vis2: new Set(['producido', 'pedido']), k3: 'total', vis3: null };
+const SP = [{ k: 'producido', nombre: 'Producido', c: 'var(--s1)' }, { k: 'pedido', nombre: 'Pedidos', c: 'var(--s2)' }, { k: 'total', nombre: 'Total con pedidos', c: 'var(--s3)' }];
 // El color sigue al año (nunca se reasigna al ocultar otros)
 const colorAnio = (y) => 'var(--s' + ((((y - 2019) % 8) + 8) % 8 + 1) + ')';
 function rangoGraf() {
@@ -2017,7 +2073,7 @@ function lineas(svg, cfg) {
   svg.onpointermove = tocar; svg.onpointerdown = tocar; svg.ontouchmove = tocar;
   svg.onpointerleave = () => { tip.classList.add('hidden'); svg.querySelector('.guia').setAttribute('visibility', 'hidden'); svg.querySelector('.marcas').innerHTML = ''; };
 }
-// Barras apiladas (vendido + pedidos) por día de la semana
+// Barras apiladas (producido + pedidos) por día de la semana
 function barras(svg, cfg) {
   const W = svg.clientWidth, H2 = svg.clientHeight; if (!W) return;
   const tip = svg.parentNode.querySelector('.tip');
@@ -2081,14 +2137,14 @@ function pintarGrafProd() {
   tablaDatos($('g1Tabla'), ['Periodo', ...SP.map((s) => s.nombre + (prom ? ' (prom./día)' : '')), 'Días'], filas0.slice().reverse().map((r) => [etiquetaP(r.periodo, GP.g, true), ...SP.map((s) => Math.round(v1(r, s.k) * 10) / 10), r.dias]));
   // 2. Promedio por día de la semana (lunes a domingo)
   const orden = [1, 2, 3, 4, 5, 6, 0], NOMD = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-  const acc = orden.map(() => ({ n: 0, vendido: 0, pedido: 0, manana: 0, tarde: 0 }));
-  for (const [fe, r] of P.todo) { if (fe < desde || fe > hasta) continue; const a = acc[orden.indexOf(new Date(fe + 'T12:00:00').getDay())]; a.n++; a.vendido += pVendido(r); a.pedido += pVal(r, 'pedido'); a.manana += pVal(r, 'manana'); a.tarde += pVal(r, 'tarde'); }
+  const acc = orden.map(() => ({ n: 0, producido: 0, pedido: 0, manana: 0, tarde: 0, crudo: 0 }));
+  for (const [fe, r] of P.todo) { if (fe < desde || fe > hasta) continue; const a = acc[orden.indexOf(new Date(fe + 'T12:00:00').getDay())]; a.n++; a.producido += pProducido(r); a.pedido += pVal(r, 'pedido'); a.crudo += pVal(r, 'crudo'); a.manana += pVal(r, 'manana'); a.tarde += pVal(r, 'tarde'); }
   const pr = (a, k) => a.n ? Math.round((a[k] / a.n) * 10) / 10 : 0;
   const S2 = SP.slice(0, 2);
   leyenda($('g2Leg'), S2, GP.vis2, pintarGrafProd);
   const g2 = { labels: orden.map((d) => DIAS3[d]), largo: orden.map((d) => NOMD[d]), series: S2.filter((s) => GP.vis2.has(s.k)).map((s) => ({ ...s, vals: acc.map((a) => pr(a, s.k)) })), extra: (i) => '<div><span>Mañana / Tarde</span><b>' + tablas.format(pr(acc[i], 'manana')) + ' / ' + tablas.format(pr(acc[i], 'tarde')) + '</b></div><div><span>Días promediados</span><b>' + acc[i].n + '</b></div>' };
   barras($('g2'), g2); G2 = g2;
-  tablaDatos($('g2Tabla'), ['Día', 'Mañana', 'Tarde', 'Vendido', 'Pedidos', 'Días'], orden.map((d, i) => [NOMD[d], pr(acc[i], 'manana'), pr(acc[i], 'tarde'), pr(acc[i], 'vendido'), pr(acc[i], 'pedido'), acc[i].n]));
+  tablaDatos($('g2Tabla'), ['Día', 'Mañana', 'Tarde', 'Crudo', 'Producido', 'Pedidos', 'Días'], orden.map((d, i) => [NOMD[d], pr(acc[i], 'manana'), pr(acc[i], 'tarde'), pr(acc[i], 'crudo'), pr(acc[i], 'producido'), pr(acc[i], 'pedido'), acc[i].n]));
   // 3. Comparar años: promedio diario por mes, todo el historial
   const meses = agrupar('1900-01-01', '2999-12-31', 'month');
   const anios = [...new Set(meses.map((r) => +r.periodo.slice(0, 4)))].sort();
