@@ -122,11 +122,19 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
 @media(max-width:430px){#tabs button{font-size:13.5px}}
 .dt.acum tr.corte td{background:light-dark(#fbe6e3,#3a1714);font-weight:600}.dt.acum tr.corte td:first-child{white-space:normal}.dt small{color:#c0392b}
 .dt.acum td.ac{font-weight:700;color:#1f7a4a}.dt td.neg{color:#c0392b}.dt.acum{font-size:13px}.dt.acum th,.dt.acum td{padding:7px 5px}
+.home{display:grid;gap:12px}.homebtn{display:grid;grid-template-columns:52px 1fr;align-items:center;column-gap:12px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:16px;min-height:96px;color:inherit;font:inherit;cursor:pointer}
+.homebtn span{grid-row:1/4;font-size:34px;text-align:center}.homebtn b{font-size:18px;color:var(--brand2)}.homebtn small{font-size:13px;color:var(--mute)}.homebtn em{font-style:normal;font-size:12px;font-weight:700;justify-self:start;margin-top:4px;padding:2px 8px;border-radius:99px;background:var(--acc);color:#2a1a08}
+.homebtn:hover{border-color:var(--brand2)}
+:root{--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263)}
+.prodcard{border-left:6px solid var(--acc)}.sug h2{margin-bottom:6px}.sug .big{font-size:26px;font-weight:700;color:var(--brand2);font-variant-numeric:tabular-nums}.sug p{margin:4px 0 0;font-size:14px}
+.dt.prod{font-size:13px}.dt.prod th,.dt.prod td{padding:7px 5px}.dt.prod td.tot{font-weight:700}.dt.prod tr.click td:first-child{color:var(--brand2);text-decoration:underline;cursor:pointer}.dt.prod tr.sum td{font-weight:700;border-top:2px solid var(--line)}
+.dt td.nd{color:var(--mute)}.kpi.n{border-top-color:var(--line)}
 </style>
 </head>
 <body>
 <header>
-  <h1>Finanzas<small>Panificadora República</small></h1>
+  <button class="icon hidden" id="goHome" aria-label="Inicio" title="Inicio">⌂</button>
+  <h1><span id="modTitle">Finanzas</span><small>Panificadora República</small></h1>
   <span class="chip" id="chip">Sin sesión</span>
   <button class="icon hidden" id="openCfg" aria-label="Configuración">⚙</button>
 </header>
@@ -152,6 +160,16 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
         <button class="btn main" id="entrar" style="width:100%;margin-top:16px" type="submit">Entrar</button>
         <p class="hint" id="loginMsg" role="alert"></p>
       </form>
+    </div>
+  </section>
+
+  <section id="inicioView" class="hidden">
+    <div class="card" style="max-width:520px;margin:8px auto 14px">
+      <h2 id="inicioHola">¿Qué vas a hacer?</h2>
+      <div class="home">
+        <button class="homebtn" id="goFin"><span aria-hidden="true">💵</span><b>Finanzas</b><small>Captura diaria, corte semanal, acumulado y gráficos</small></button>
+        <button class="homebtn" id="goProd"><span aria-hidden="true">🥖</span><b>Producción de bolillo</b><small>Tablas de mañana y tarde, sobrante, pedidos e historial</small><em>Prueba piloto</em></button>
+      </div>
     </div>
   </section>
 
@@ -306,6 +324,121 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
       <p class="hint"><b>Ventas</b> = corte P.V. de mañana y tarde + tarjeta de débito + Uber-Rappi. <b>Egresos</b> = gastos por concepto + proveedores de los tres turnos. <b>Efectivo real</b> = efectivo en caja − egresos (mañana y tarde). <b>Cuenta bancaria</b> = tarjeta − egresos del turno electrónico. Los meses son de calendario (del 1 al último día).</p>
     </div>
   </section>
+
+  <nav class="tabs hidden" id="ptabs" aria-label="Secciones de producción">
+    <button data-v="p_captura" aria-current="true">Captura</button>
+    <button data-v="p_hist" aria-current="false">Historial</button>
+    <button data-v="p_graf" aria-current="false">Gráficos</button>
+  </nav>
+
+  <section id="pCapView" class="hidden">
+    <div class="card">
+      <div class="row2">
+        <div><label for="pFecha">Fecha</label><input type="date" id="pFecha"></div>
+        <div class="navd"><button class="btn" id="pPrev" aria-label="Día anterior">‹</button><button class="btn" id="pHoy">Hoy</button><button class="btn" id="pNext" aria-label="Día siguiente">›</button><button class="btn" id="pReload" aria-label="Volver a cargar" title="Volver a cargar">↻</button></div>
+      </div>
+      <div class="where" id="pWhere">Cargando…</div>
+      <p class="lockmsg hidden" id="pLock">Tienes cambios sin guardar en este día. Guarda o descarta para cambiar de día o de sección.</p>
+    </div>
+
+    <div class="card sug" id="pSug"></div>
+
+    <div class="card editcard prodcard">
+      <h2>Producción del día <span class="hint" style="font-weight:400">(en tablas)</span></h2>
+      <div class="grid" id="pCampos"></div>
+      <div style="margin-top:12px"><label for="pNota">Nota (opcional)</label><input type="text" id="pNota" autocomplete="off" placeholder="Ej. se descompuso el horno, día festivo…"></div>
+      <p class="hint">Escribe tablas; se aceptan medias (<code>15.5</code>) y sumas (<code>8+4</code>). 1 tabla = 20 bolillos. <b>Pedido</b> se cuenta aparte del vendido en mostrador.</p>
+    </div>
+
+    <div class="card">
+      <h2>Resumen del día</h2>
+      <div class="kv cbig" id="pRes"></div>
+      <p class="hint" id="pQuien"></p>
+    </div>
+  </section>
+
+  <section id="pHistView" class="hidden">
+    <div class="card">
+      <h2>Historial de producción</h2>
+      <label>Ver por</label>
+      <div class="seg segPH" role="group" aria-label="Ver por" style="grid-template-columns:repeat(4,1fr)">
+        <button data-g="day" aria-pressed="true">Día</button><button data-g="week" aria-pressed="false">Semana</button><button data-g="month" aria-pressed="false">Mes</button><button data-g="year" aria-pressed="false">Año</button>
+      </div>
+      <div style="margin-top:12px"><label for="hRango">Periodo</label>
+        <select id="hRango">
+          <option value="mes" selected>Este mes</option>
+          <option value="mesant">Mes pasado</option>
+          <option value="90">Últimos 3 meses</option>
+          <option value="anio">Este año</option>
+          <option value="anioant">Año pasado</option>
+          <option value="todo">Todo el historial</option>
+          <option value="custom">Elegir fechas…</option>
+        </select>
+      </div>
+      <div class="row2 hidden" id="hCustom" style="margin-top:12px">
+        <div><label for="hDesde">Desde</label><input type="date" id="hDesde"></div>
+        <div><label for="hHasta">Hasta</label><input type="date" id="hHasta"></div>
+      </div>
+      <div class="where" id="hMsg"></div>
+    </div>
+    <div class="kpis" id="hKpis"></div>
+    <div class="card">
+      <div class="scroll"><table class="dt prod" id="hTabla"></table></div>
+      <p class="hint">Cantidades en tablas. <b>Vendido</b> = mañana + tarde + precocido − sobró. <b>Total</b> = vendido + pedidos. En la vista por día, toca una fecha para abrirla en Captura.</p>
+    </div>
+  </section>
+
+  <section id="pGrafView" class="hidden">
+    <div class="card">
+      <h2>Gráficos de producción</h2>
+      <label>Agrupar por</label>
+      <div class="seg segPG" role="group" aria-label="Agrupar por" style="grid-template-columns:repeat(4,1fr)">
+        <button data-g="day" aria-pressed="false">Día</button><button data-g="week" aria-pressed="true">Semana</button><button data-g="month" aria-pressed="false">Mes</button><button data-g="year" aria-pressed="false">Año</button>
+      </div>
+      <div style="margin-top:12px"><label for="gRango">Periodo</label>
+        <select id="gRango">
+          <option value="90">Últimos 3 meses</option>
+          <option value="365" selected>Último año</option>
+          <option value="anio">Este año</option>
+          <option value="todo">Todo el historial</option>
+          <option value="custom">Elegir fechas…</option>
+        </select>
+      </div>
+      <div class="row2 hidden" id="gCustom" style="margin-top:12px">
+        <div><label for="gDesde">Desde</label><input type="date" id="gDesde"></div>
+        <div><label for="gHasta">Hasta</label><input type="date" id="gHasta"></div>
+      </div>
+      <label style="margin-top:12px">Mostrar</label>
+      <div class="seg segPM" role="group" aria-label="Mostrar" style="grid-template-columns:repeat(2,1fr)">
+        <button data-m="suma" aria-pressed="true">Total del periodo</button><button data-m="prom" aria-pressed="false">Promedio por día</button>
+      </div>
+      <div class="where" id="gMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Tablas por periodo</h2>
+      <div class="legend" id="g1Leg"></div>
+      <div class="chartbox"><svg id="g1" role="img" aria-label="Gráfico de tablas por periodo"></svg><div class="tip hidden"></div></div>
+      <details style="margin-top:8px"><summary class="hint">Ver datos en tabla</summary><div class="scroll"><table class="dt" id="g1Tabla"></table></div></details>
+    </div>
+    <div class="card">
+      <h2>Promedio por día de la semana</h2>
+      <p class="hint" style="margin:0 0 8px">Del periodo elegido arriba. Sirve para planear cuánto hornear cada día.</p>
+      <div class="legend" id="g2Leg"></div>
+      <div class="chartbox" style="height:260px"><svg id="g2" role="img" aria-label="Promedio por día de la semana"></svg><div class="tip hidden"></div></div>
+      <details style="margin-top:8px"><summary class="hint">Ver datos en tabla</summary><div class="scroll"><table class="dt" id="g2Tabla"></table></div></details>
+    </div>
+    <div class="card">
+      <h2>Comparar años (promedio diario por mes)</h2>
+      <label>Dato</label>
+      <div class="seg segPY" role="group" aria-label="Dato a comparar" style="grid-template-columns:repeat(3,1fr)">
+        <button data-k="vendido" aria-pressed="false">Vendido</button><button data-k="pedido" aria-pressed="false">Pedidos</button><button data-k="total" aria-pressed="true">Total</button>
+      </div>
+      <div class="legend" id="g3Leg" style="margin-top:12px"></div>
+      <div class="chartbox"><svg id="g3" role="img" aria-label="Comparativo por año"></svg><div class="tip hidden"></div></div>
+      <details style="margin-top:8px"><summary class="hint">Ver datos en tabla</summary><div class="scroll"><table class="dt" id="g3Tabla"></table></div></details>
+      <p class="hint">Todo el historial, sin importar el periodo de arriba. Toca un año para ocultarlo o mostrarlo. Los meses sin datos quedan en blanco (no hay 2022 ni de abril a diciembre de 2025).</p>
+    </div>
+  </section>
 </main>
 
 <footer id="foot" class="hidden">
@@ -313,6 +446,14 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
     <div class="sum"><span id="sumLbl">Efectivo real</span><b id="sumVal">$0.00</b><span id="sumSub"></span></div>
     <button class="btn hidden" id="descartar">Descartar</button>
     <button class="btn main" id="save" disabled>Guardar</button>
+  </div>
+</footer>
+
+<footer id="pfoot" class="hidden">
+  <div class="in">
+    <div class="sum"><span>Total con pedidos</span><b id="pSumVal">0 tablas</b><span id="pSumSub"></span></div>
+    <button class="btn hidden" id="pDescartar">Descartar</button>
+    <button class="btn main" id="pSave" disabled>Guardar</button>
   </div>
 </footer>
 
@@ -821,7 +962,7 @@ const local = {
 const esRed = (e) => !navigator.onLine || /Failed to fetch|NetworkError|Load failed|network|fetch|timed? ?out|aborted/i.test((e && (e.message || e.details)) || String(e));
 const cola = () => local.get('cola', []);
 function pintarEstado() {
-  const pend = cola().length;
+  const pend = cola().length + local.get('colaP', []).length;
   const sin = S.offline || !navigator.onLine;
   $('chip').textContent = (S.perfil ? S.perfil.nombre : 'Sin sesión') + (sin ? ' · sin señal' : '') + (pend ? ' · ' + pend + ' por enviar' : '');
   $('chip').style.background = sin || pend ? 'var(--acc)' : '';
@@ -838,7 +979,11 @@ function supabaseApi() {
     async entrar(email, password) { return chk(await sb.auth.signInWithPassword({ email, password })).user; },
     async salir() { await sb.auth.signOut(); },
     async cambiarClave(password) { chk(await sb.auth.updateUser({ password })); },
-    async perfiles() { return chk(await sb.from('perfiles').select('id,usuario,nombre,rol,activo')); },
+    async perfiles() {
+      const r = await sb.from('perfiles').select('id,usuario,nombre,rol,activo,modulos');
+      if (r.error && /modulos/i.test(r.error.message || '')) return chk(await sb.from('perfiles').select('id,usuario,nombre,rol,activo'));
+      return chk(r);
+    },
     async conceptos() { return chk(await sb.from('conceptos').select('*').eq('activo', true).order('orden')); },
     async dia(iso) { return chk(await sb.from('turnos').select(SEL).eq('fecha', iso)); },
     async proveedores() { return chk(await sb.from('pagos_proveedor').select('proveedor').limit(5000)).map((r) => r.proveedor); },
@@ -849,6 +994,15 @@ function supabaseApi() {
     async guardarCorte(semana, contado, nota, pagos) { return chk(await sb.rpc('guardar_corte', { p_semana: semana, p_contado: contado, p_nota: nota, p_pagos: pagos })); },
     async acumulado(desde, hasta) { return chk(await sb.rpc('acumulado_efectivo', { p_desde: desde, p_hasta: hasta })); },
     async resumen(desde, hasta, agrupar) { return chk(await sb.rpc('resumen_finanzas', { p_desde: desde, p_hasta: hasta, p_agrupar: agrupar })); },
+    async prodTodo() {
+      const out = [];
+      for (let i = 0; ; i += 1000) {
+        const r = chk(await sb.from('produccion_bolillo').select('fecha,manana,tarde,precocido,pedido,sobro,falto,nota,origen,actualizado_por,actualizado_en').order('fecha').range(i, i + 999));
+        out.push(...r); if (r.length < 1000) break;
+      }
+      return out;
+    },
+    async prodGuardar(fecha, datos) { return chk(await sb.rpc('guardar_produccion', { p_fecha: fecha, p_datos: datos })); },
     async todos() {
       const out = [];
       for (let i = 0; ; i += 1000) {
@@ -872,6 +1026,8 @@ async function iniciar() {
 }
 function mostrarLogin() {
   $('bootView').classList.add('hidden'); $('chartView').classList.add('hidden'); $('acumView').classList.add('hidden'); $('corteView').classList.add('hidden'); $('tabs').classList.add('hidden');
+  ['inicioView', 'pCapView', 'pHistView', 'pGrafView', 'ptabs', 'pfoot', 'goHome'].forEach((id) => $(id).classList.add('hidden')); $('modTitle').textContent = 'Finanzas';
+  P.cargado = false; P.todo = new Map(); GP.vis3 = null;
   $('loginView').classList.remove('hidden'); $('formView').classList.add('hidden'); $('foot').classList.add('hidden');
   $('openCfg').classList.add('hidden'); $('chip').textContent = 'Sin sesión';
   setTimeout(() => $('usuario').focus(), 50);
@@ -907,7 +1063,8 @@ async function entrarApp() {
     if (S.faltaMigracion) S.porClave.efectivo_real = { clave: 'efectivo_real', nombre: 'Efectivo real', tipo: 'ingreso' };
   } catch (e) { mostrarLogin(); $('loginMsg').textContent = mensajeError(e); return; }
   $('bootView').classList.add('hidden');
-  $('loginView').classList.add('hidden'); $('tabs').classList.remove('hidden'); vista('captura');
+  $('loginView').classList.add('hidden');
+  if (tieneProd()) { $('inicioHola').textContent = 'Hola, ' + S.perfil.nombre + '. ¿Qué vas a hacer?'; vista('inicio'); } else vista('captura');
   $('openCfg').classList.remove('hidden');
   pintarEstado();
   if (S.faltaMigracion) toast('Falta actualizar la base de datos con el paso de SQL de esta versión. Mientras tanto no se puede guardar.', 'bad', 10000);
@@ -916,6 +1073,7 @@ async function entrarApp() {
   cargarProveedores();
   await cargarDia();
   enviarPendientes();
+  if (tieneProd()) { if (local.get('colaP', []).length) await cargarProduccion(); enviarPendientesProd(); }
 }
 async function cargarProveedores() {
   try {
@@ -1154,7 +1312,7 @@ async function enviarPendientes() {
     if (!lista.length) S.offline = false;
   } finally { enviando = false; }
   pintarEstado();
-  if (enviados) { toast('Se enviaron ' + enviados + ' capturas guardadas en el teléfono.', 'ok'); if (!S.busy && !S.sucio) cargarDia(true); }
+  if (enviados) { toast(enviados === 1 ? 'Se envió 1 captura guardada en el teléfono.' : 'Se enviaron ' + enviados + ' capturas guardadas en el teléfono.', 'ok'); if (!S.busy && !S.sucio) cargarDia(true); }
 }
 window.addEventListener('online', () => { S.offline = false; enviarPendientes(); });
 window.addEventListener('offline', pintarEstado);
@@ -1385,20 +1543,29 @@ $('rango').onchange = () => {
 $('desde').onchange = $('hasta').onchange = cargarGraficos;
 
 // ================= Secciones =================
+const VISTAS = { captura: 'formView', corte: 'corteView', acumulado: 'acumView', graficos: 'chartView', inicio: 'inicioView', p_captura: 'pCapView', p_hist: 'pHistView', p_graf: 'pGrafView' };
 function vista(v) {
   if (v !== 'captura' && S.sucio) return toast('Guarda o descarta los cambios de ' + TNOM[S.turno] + ' antes de cambiar de sección.', 'bad');
   if (v !== 'corte' && K.sucio) return toast('Guarda o descarta los cambios del corte antes de cambiar de sección.', 'bad');
+  if (v !== 'p_captura' && P.sucio) return toast('Guarda o descarta los cambios de producción antes de cambiar de sección.', 'bad');
+  if (v.startsWith('p_') && !tieneProd()) v = 'captura';
   S.vista = v;
-  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.v === v));
-  $('formView').classList.toggle('hidden', v !== 'captura');
-  $('acumView').classList.toggle('hidden', v !== 'acumulado');
-  $('chartView').classList.toggle('hidden', v !== 'graficos');
-  $('corteView').classList.toggle('hidden', v !== 'corte');
+  const mod = v === 'inicio' ? 'inicio' : v.startsWith('p_') ? 'produccion' : 'finanzas';
+  $('modTitle').textContent = mod === 'produccion' ? 'Producción de bolillo' : mod === 'inicio' ? 'Inicio' : 'Finanzas';
+  $('tabs').classList.toggle('hidden', mod !== 'finanzas');
+  $('ptabs').classList.toggle('hidden', mod !== 'produccion');
+  $('goHome').classList.toggle('hidden', mod === 'inicio' || !tieneProd());
+  document.querySelectorAll('#tabs button, #ptabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.v === v));
+  for (const [k, id] of Object.entries(VISTAS)) $(id).classList.toggle('hidden', k !== v);
   $('foot').classList.toggle('hidden', v !== 'captura' || !S.turno);
+  $('pfoot').classList.toggle('hidden', v !== 'p_captura');
   window.scrollTo(0, 0);
   if (v === 'acumulado') cargarAcumulado();
   if (v === 'graficos') abrirGraficos();
   if (v === 'corte') { if (!K.semana) K.semana = new Date().getDay() === 0 ? lunes(todayISO()) : lunes(masDias(todayISO(), -7)); /* domingo: semana en curso; resto: semana pasada */ cargarCorte(); }
+  if (v === 'p_captura') abrirCapturaProd();
+  if (v === 'p_hist') abrirHistorial();
+  if (v === 'p_graf') abrirGrafProd();
 }
 document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => vista(b.dataset.v));
 
@@ -1552,6 +1719,418 @@ $('cGuardar').onclick = guardarCorte;
 $('cDescartar').onclick = () => { K.sucio = false; cargarCorte(); toast('Cambios descartados.'); };
 document.addEventListener('input', (e) => { if (e.target.closest('#corteView')) refreshCorte(); });
 
+// ================= Producción de bolillo (prueba piloto) =================
+// Cantidades en tablas (1 tabla = 20 bolillos). Vendido = mañana + tarde + precocido − sobró; los pedidos van aparte.
+const PCAMPOS = [['manana', 'Mañana (7 a 2)'], ['tarde', 'Tarde (2 a 7)'], ['precocido', 'Precocido'], ['pedido', 'Pedido'], ['sobro', 'Sobró'], ['falto', 'Faltó']];
+const PNOM = Object.fromEntries(PCAMPOS);
+const P = { todo: new Map(), cargado: false, prefill: null, sucio: false, busy: false };
+const tablas = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
+const tb = (v) => tablas.format(v) + (Math.abs(v) === 1 ? ' tabla' : ' tablas');
+const bol = (v) => new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 }).format(v * 20) + ' bolillos';
+const colaP = () => local.get('colaP', []);
+const pVal = (r, k) => +((r && r[k]) || 0);
+const pVendido = (r) => pVal(r, 'manana') + pVal(r, 'tarde') + pVal(r, 'precocido') - pVal(r, 'sobro');
+const tieneProd = () => !!S.perfil && (S.perfil.rol === 'admin' || (S.perfil.modulos || []).includes('produccion'));
+
+async function cargarProduccion(forzar) {
+  if (P.cargado && !forzar) return;
+  let filas;
+  try { filas = await api.prodTodo(); local.set('prod.todo', filas); S.offline = false; P.error = null; }
+  catch (e) {
+    if (!esRed(e)) { P.error = /produccion_bolillo|guardar_produccion|does not exist|schema cache/i.test(mensajeError(e)) ? 'Falta correr en Supabase el SQL de producción (produccion.sql). Mientras tanto no se puede usar este apartado.' : mensajeError(e); }
+    else S.offline = true;
+    filas = local.get('prod.todo', []);
+  }
+  P.todo = new Map(filas.map((r) => [String(r.fecha).slice(0, 10), r]));
+  for (const it of colaP()) P.todo.set(it.fecha, { ...(P.todo.get(it.fecha) || {}), fecha: it.fecha, ...it.datos, pendiente: true });
+  P.cargado = true; pintarEstado();
+}
+
+// ---------- Captura ----------
+function pCampo(k, v) {
+  return '<div><label for="p_' + k + '">' + esc(PNOM[k]) + '</label><input type="text" class="num" inputmode="decimal" autocomplete="off" id="p_' + k + '" data-p="' + k + '" value="' + esc(v ? String(+v) : '') + '" placeholder="0"></div>';
+}
+async function abrirCapturaProd() {
+  if (!$('pFecha').value) $('pFecha').value = todayISO();
+  $('pWhere').className = 'where'; $('pWhere').textContent = 'Cargando…';
+  await cargarProduccion();
+  pintarDiaProd();
+}
+function pintarDiaProd() {
+  const iso = $('pFecha').value, r = P.todo.get(iso) || null;
+  const d = new Date(iso + 'T12:00:00');
+  P.prefill = r;
+  $('pWhere').className = 'where' + (P.error ? ' bad' : '');
+  $('pWhere').innerHTML = P.error ? esc(P.error) : '<b>' + esc(d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + '</b>' +
+    (r ? (r.pendiente ? ' · guardado en este teléfono, falta enviarlo' : r.origen === 'excel' ? ' · tomado del Excel' : ' · capturado') : ' · sin captura todavía');
+  $('pCampos').innerHTML = PCAMPOS.map(([k]) => pCampo(k, r && r[k])).join('');
+  $('pNota').value = (r && r.nota) || '';
+  $('pQuien').textContent = r && !r.pendiente && r.actualizado_por ? 'Última modificación: ' + quien(r) : '';
+  marcarTactil(); pintarSugerencia(); P.sucio = false; refreshProd();
+}
+function leerProd() {
+  const o = {}; let malo = false;
+  for (const [k] of PCAMPOS) {
+    const i = $('p_' + k); const p = E.parseAmount(i.value);
+    const bad = p.kind === 'error' || (p.value || 0) < 0 || (p.value || 0) > 1000;
+    i.classList.toggle('err', bad); if (bad) malo = true;
+    o[k] = Math.round((p.value || 0) * 100) / 100;
+    i.classList.toggle('changed', o[k] !== pVal(P.prefill, k));
+  }
+  o.nota = $('pNota').value.trim();
+  return { o, malo };
+}
+function refreshProd() {
+  if (!$('p_manana')) return;
+  const { o, malo } = leerProd();
+  const vend = pVendido(o), tot = vend + o.pedido;
+  $('pRes').innerHTML =
+    '<div>Mañana<b>' + tb(o.manana) + '</b></div><div>Tarde<b>' + tb(o.tarde) + '</b></div>' +
+    (o.precocido ? '<div>Precocido<b>' + tb(o.precocido) + '</b></div>' : '') +
+    (o.sobro ? '<div class="neg">Sobró<b>−' + tb(o.sobro) + '</b></div>' : '') +
+    '<div class="pos">Vendido en mostrador<b>' + tb(vend) + '</b></div>' +
+    '<div>Pedidos (aparte)<b>' + tb(o.pedido) + '</b></div>' +
+    '<div class="pos">Total con pedidos<b>' + tb(tot) + '</b></div>' +
+    '<div>Equivale a<b>' + bol(tot) + '</b></div>' +
+    '<div>Tablas por hora (vendido ÷ 12)<b>' + tablas.format(vend / 12) + '</b></div>' +
+    (o.falto ? '<div class="neg">Faltó<b>' + tb(o.falto) + '</b></div>' : '');
+  $('pSumVal').textContent = tb(tot);
+  $('pSumSub').textContent = 'Vendido ' + tablas.format(vend) + ' · pedidos ' + tablas.format(o.pedido);
+  const base = P.prefill || {};
+  const sucio = PCAMPOS.some(([k]) => o[k] !== pVal(base, k)) || o.nota !== (base.nota || '');
+  P.sucio = sucio;
+  ['pPrev', 'pNext', 'pHoy', 'pReload', 'pFecha'].forEach((id) => { $(id).disabled = sucio; });
+  $('pLock').classList.toggle('hidden', !sucio);
+  $('pDescartar').classList.toggle('hidden', !sucio);
+  $('pSave').disabled = malo || P.busy || !!P.error;
+}
+// Sugerencia: promedio de los últimos 4 días iguales (mismo día de la semana) con captura en las 8 semanas anteriores
+function pintarSugerencia() {
+  const iso = $('pFecha').value, d = new Date(iso + 'T12:00:00');
+  const nombreDia = d.toLocaleDateString('es-MX', { weekday: 'long' });
+  const plural = /[sS]$/.test(nombreDia) ? nombreDia : nombreDia + 's';
+  const prev = [];
+  for (let k = 1; k <= 8 && prev.length < 4; k++) { const r = P.todo.get(masDias(iso, -7 * k)); if (r && (pVendido(r) || pVal(r, 'pedido'))) prev.push(r); }
+  const prom = (rs, f) => rs.reduce((a, r) => a + f(r), 0) / rs.length;
+  const r1 = (v) => Math.round(v * 2) / 2; // a la media tabla
+  let html = '<h2>Sugerencia para el ' + esc(nombreDia) + '</h2>';
+  if (prev.length >= 2) {
+    const v = prom(prev, pVendido), pe = prom(prev, (r) => pVal(r, 'pedido'));
+    html += '<div class="big">~' + tablas.format(r1(v)) + ' tablas</div>' +
+      '<p>Mañana ~' + tablas.format(r1(prom(prev, (r) => pVal(r, 'manana')))) + ' · Tarde ~' + tablas.format(r1(prom(prev, (r) => pVal(r, 'tarde')))) + (pe ? ' · más pedidos ~' + tablas.format(r1(pe)) : '') + '</p>' +
+      '<p class="hint">Promedio de vendido en mostrador de los últimos ' + prev.length + ' ' + esc(plural) + ': ' + prev.map((r) => tablas.format(pVendido(r))).join(', ') + '.</p>';
+  } else {
+    // Sin capturas recientes: referencia del mismo mes y día de la semana del año más reciente con datos
+    let ref = null;
+    for (let y = d.getFullYear() - 1; y >= 2019 && !ref; y--) {
+      const rs = [...P.todo.values()].filter((r) => { const f = String(r.fecha).slice(0, 10); const x = new Date(f + 'T12:00:00'); return x.getFullYear() === y && x.getMonth() === d.getMonth() && x.getDay() === d.getDay() && pVendido(r); });
+      if (rs.length) ref = { y, rs };
+    }
+    if (ref) html += '<div class="big">~' + tablas.format(r1(prom(ref.rs, pVendido))) + ' tablas</div><p>Mañana ~' + tablas.format(r1(prom(ref.rs, (r) => pVal(r, 'manana')))) + ' · Tarde ~' + tablas.format(r1(prom(ref.rs, (r) => pVal(r, 'tarde')))) + '</p>' +
+      '<p class="hint">Todavía no hay suficientes ' + esc(plural) + ' capturados en las últimas semanas. Referencia: promedio de vendido de los ' + esc(plural) + ' de ' + MESC[d.getMonth()] + ' ' + ref.y + ' (' + ref.rs.length + ' días).</p>';
+    else html += '<p class="hint">Aún no hay datos para sugerir. Se calcula con los últimos 4 ' + esc(plural) + ' capturados.</p>';
+  }
+  const hace = P.todo.get(masDias(iso, -364));
+  if (hace) html += '<p class="hint">Hace un año (' + esc(fCorta(masDias(iso, -364))) + ' ' + masDias(iso, -364).slice(0, 4) + '): vendido ' + tablas.format(pVendido(hace)) + (pVal(hace, 'pedido') ? ', pedidos ' + tablas.format(pVal(hace, 'pedido')) : '') + '.</p>';
+  $('pSug').innerHTML = html;
+}
+async function guardarProd() {
+  if (P.busy) return;
+  const { o, malo } = leerProd();
+  if (malo) return toast('Revisa las cantidades marcadas en rojo.', 'bad');
+  if (!P.sucio) return toast('No hay cambios que guardar.');
+  const item = { fecha: $('pFecha').value, datos: o, ts: Date.now() };
+  P.busy = true; $('pSave').disabled = true; $('pSave').textContent = 'Guardando…';
+  try {
+    if (colaP().length) throw new Error('network: hay pendientes antes');
+    await api.prodGuardar(item.fecha, item.datos);
+    P.todo.set(item.fecha, { ...(P.todo.get(item.fecha) || {}), ...o, fecha: item.fecha, origen: 'app', actualizado_por: S.user.id, actualizado_en: new Date().toISOString(), pendiente: false });
+    local.set('prod.todo', [...P.todo.values()].filter((r) => !r.pendiente));
+    toast('Producción del ' + fCorta(item.fecha) + ' guardada.', 'ok');
+  } catch (e) {
+    if (!esRed(e)) { toast(mensajeError(e), 'bad', 8000); P.busy = false; $('pSave').textContent = 'Guardar'; refreshProd(); return; }
+    local.set('colaP', [...colaP().filter((x) => x.fecha !== item.fecha), item]);
+    P.todo.set(item.fecha, { ...(P.todo.get(item.fecha) || {}), ...o, fecha: item.fecha, pendiente: true });
+    toast('Sin señal: quedó guardado en este teléfono y se enviará solo cuando haya conexión.', 'ok', 6000);
+    enviarPendientesProd();
+  }
+  P.busy = false; $('pSave').textContent = 'Guardar';
+  pintarDiaProd(); pintarEstado();
+}
+let enviandoP = false;
+async function enviarPendientesProd() {
+  if (enviandoP || !S.perfil) return;
+  let lista = colaP(); if (!lista.length) return;
+  enviandoP = true; let enviados = 0;
+  try {
+    while (lista.length) {
+      const it = lista[0];
+      try { await api.prodGuardar(it.fecha, it.datos); enviados++; const r = P.todo.get(it.fecha); if (r) r.pendiente = false; }
+      catch (e) {
+        if (esRed(e)) break;
+        toast('No se pudo enviar la producción del ' + it.fecha + ': ' + mensajeError(e) + '. Se descartó; revísala y captúrala de nuevo.', 'bad', 12000);
+      }
+      lista = lista.slice(1); local.set('colaP', lista);
+    }
+  } finally { enviandoP = false; }
+  pintarEstado();
+  if (enviados) { toast(enviados === 1 ? 'Se envió 1 captura de producción guardada en el teléfono.' : 'Se enviaron ' + enviados + ' capturas de producción guardadas en el teléfono.', 'ok'); P.cargado = false; if (S.vista === 'p_captura' && !P.sucio) abrirCapturaProd(); }
+}
+window.addEventListener('online', enviarPendientesProd);
+setInterval(() => { if (colaP().length && navigator.onLine) enviarPendientesProd(); }, 30000);
+
+// ---------- Agrupar por periodo ----------
+function periodoDe(iso, g) {
+  if (g === 'year') return iso.slice(0, 4) + '-01-01';
+  if (g === 'month') return iso.slice(0, 7) + '-01';
+  if (g === 'week') return lunes(iso);
+  return iso;
+}
+function agrupar(desde, hasta, g) {
+  const m = new Map();
+  for (const [f, r] of P.todo) {
+    if (f < desde || f > hasta) continue;
+    const k = periodoDe(f, g);
+    const x = m.get(k) || { periodo: k, dias: 0, manana: 0, tarde: 0, precocido: 0, sobro: 0, falto: 0, pedido: 0, vendido: 0 };
+    x.dias++; for (const c of ['manana', 'tarde', 'precocido', 'sobro', 'falto', 'pedido']) x[c] += pVal(r, c);
+    x.vendido += pVendido(r); m.set(k, x);
+  }
+  return [...m.values()].map((x) => ({ ...x, total: x.vendido + x.pedido })).sort((a, b) => (a.periodo < b.periodo ? -1 : 1));
+}
+function etiquetaP(iso, g, largo) {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (g === 'year') return String(y);
+  if (g === 'month') return MESC[m - 1] + ' ' + (largo ? y : String(y).slice(2));
+  if (g === 'week') { const b = masDias(iso, 6); return (largo ? 'Semana del ' : '') + d + ' ' + MESC[m - 1] + (largo ? ' al ' + fCorta(b).slice(4) + ' ' + b.slice(0, 4) : ''); }
+  return largo ? fCorta(iso) + ' ' + y : d + ' ' + MESC[m - 1];
+}
+const primeraFecha = () => [...P.todo.keys()].sort()[0] || todayISO();
+
+// ---------- Historial ----------
+const H = { g: 'day' };
+function rangoHist() {
+  const hoy = todayISO(), v = $('hRango').value, y = +hoy.slice(0, 4);
+  if (v === 'mes') return [hoy.slice(0, 8) + '01', hoy];
+  if (v === 'mesant') { const a = new Date(hoy.slice(0, 8) + '01T12:00:00'); a.setMonth(a.getMonth() - 1); const b = masDias(hoy.slice(0, 8) + '01', -1); return [isoLocal(a), b]; }
+  if (v === '90') return [masDias(hoy, -89), hoy];
+  if (v === 'anio') return [y + '-01-01', hoy];
+  if (v === 'anioant') return [(y - 1) + '-01-01', (y - 1) + '-12-31'];
+  if (v === 'todo') return [primeraFecha(), hoy];
+  return [$('hDesde').value, $('hHasta').value];
+}
+async function abrirHistorial() {
+  $('hMsg').className = 'where'; $('hMsg').textContent = 'Cargando…';
+  await cargarProduccion();
+  pintarHistorial();
+}
+function kpi(nombre, valor, sub, c) { return '<div class="kpi' + (c ? '' : ' n') + '"' + (c ? ' style="--c:' + c + '"' : '') + '><span>' + nombre + '</span><b>' + valor + '</b><small>' + sub + '</small></div>'; }
+function pintarHistorial() {
+  const [desde, hasta] = rangoHist();
+  if (!desde || !hasta || desde > hasta) { $('hMsg').textContent = 'Elige un rango de fechas válido.'; return; }
+  const f = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+  const filas = agrupar(desde, hasta, H.g);
+  const dias = filas.reduce((a, r) => a + r.dias, 0);
+  $('hMsg').className = 'where' + (P.error ? ' bad' : '');
+  $('hMsg').textContent = P.error || ('Del ' + f(desde) + ' al ' + f(hasta) + ' · ' + dias + (dias === 1 ? ' día' : ' días') + ' con datos');
+  const T = filas.reduce((a, r) => { for (const k of ['manana', 'tarde', 'precocido', 'sobro', 'falto', 'pedido', 'vendido', 'total']) a[k] = (a[k] || 0) + r[k]; return a; }, {});
+  const hornea = (T.manana || 0) + (T.tarde || 0) + (T.precocido || 0);
+  $('hKpis').innerHTML = dias ? kpi('Vendido en mostrador', tb(T.vendido), 'Promedio ' + tablas.format(T.vendido / dias) + ' por día', 'var(--s1)') + kpi('Pedidos', tb(T.pedido), 'Promedio ' + tablas.format(T.pedido / dias) + ' por día', 'var(--s2)') +
+    kpi('Total con pedidos', tb(T.total), bol(T.total), 'var(--s3)') + kpi('Sobró', tb(T.sobro), (hornea ? tablas.format((100 * T.sobro) / hornea) : '0') + '% de lo horneado · faltó ' + tablas.format(T.falto)) : '';
+  if (!filas.length) { $('hTabla').innerHTML = '<tr><td>No hay producción capturada en este periodo.</td></tr>'; return; }
+  const c = (v) => '<td>' + tablas.format(v) + '</td>';
+  const porDia = H.g === 'day';
+  $('hTabla').innerHTML = '<tr><th>' + (porDia ? 'Día' : 'Periodo') + '</th><th>Mañana</th><th>Tarde</th><th>Preco.</th><th>Sobró</th><th>Vendido</th><th>Pedido</th><th>Total</th>' + (porDia ? '' : '<th>Días</th><th>Prom./día</th>') + '</tr>' +
+    filas.slice().reverse().map((r) => '<tr' + (porDia ? ' class="click" data-f="' + r.periodo + '"' : '') + '><td>' + esc(etiquetaP(r.periodo, H.g, true)) + (porDia && (P.todo.get(r.periodo) || {}).nota ? ' ✎' : '') + '</td>' + c(r.manana) + c(r.tarde) + c(r.precocido) + c(r.sobro) + c(r.vendido) + c(r.pedido) + '<td class="tot">' + tablas.format(r.total) + '</td>' + (porDia ? '' : '<td>' + r.dias + '</td><td>' + tablas.format(r.total / r.dias) + '</td>') + '</tr>').join('') +
+    '<tr class="sum"><td>Total</td>' + c(T.manana) + c(T.tarde) + c(T.precocido) + c(T.sobro) + c(T.vendido) + c(T.pedido) + '<td class="tot">' + tablas.format(T.total) + '</td>' + (porDia ? '' : '<td>' + dias + '</td><td>' + tablas.format(T.total / dias) + '</td>') + '</tr>';
+  $('hTabla').querySelectorAll('tr.click').forEach((tr) => tr.onclick = () => { $('pFecha').value = tr.dataset.f; vista('p_captura'); });
+}
+document.querySelectorAll('.segPH button').forEach((b) => b.onclick = () => { H.g = b.dataset.g; document.querySelectorAll('.segPH button').forEach((x) => x.setAttribute('aria-pressed', x === b)); pintarHistorial(); });
+$('hRango').onchange = () => {
+  const c = $('hRango').value === 'custom'; $('hCustom').classList.toggle('hidden', !c);
+  if (c && !$('hDesde').value) { $('hHasta').value = todayISO(); $('hDesde').value = masDias(todayISO(), -30); }
+  const v = $('hRango').value;
+  if ((v === 'todo' || v === 'anioant' || v === 'anio') && H.g === 'day') { H.g = 'month'; document.querySelectorAll('.segPH button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.g === 'month')); }
+  pintarHistorial();
+};
+$('hDesde').onchange = $('hHasta').onchange = pintarHistorial;
+
+// ---------- Gráficos ----------
+const GP = { g: 'week', modo: 'suma', vis1: new Set(['vendido', 'pedido', 'total']), vis2: new Set(['vendido', 'pedido']), k3: 'total', vis3: null };
+const SP = [{ k: 'vendido', nombre: 'Vendido', c: 'var(--s1)' }, { k: 'pedido', nombre: 'Pedidos', c: 'var(--s2)' }, { k: 'total', nombre: 'Total con pedidos', c: 'var(--s3)' }];
+// El color sigue al año (nunca se reasigna al ocultar otros)
+const colorAnio = (y) => 'var(--s' + ((((y - 2019) % 8) + 8) % 8 + 1) + ')';
+function rangoGraf() {
+  const hoy = todayISO(), v = $('gRango').value;
+  if (v === '90') return [masDias(hoy, -89), hoy];
+  if (v === '365') return [masDias(hoy, -364), hoy];
+  if (v === 'anio') return [hoy.slice(0, 4) + '-01-01', hoy];
+  if (v === 'todo') return [primeraFecha(), hoy];
+  return [$('gDesde').value, $('gHasta').value];
+}
+async function abrirGrafProd() {
+  $('gMsg').className = 'where'; $('gMsg').textContent = 'Cargando…';
+  await cargarProduccion();
+  pintarGrafProd();
+}
+function leyenda(el, series, vis, alCambiar) {
+  el.innerHTML = series.map((s) => '<button style="--c:' + s.c + '" data-k="' + s.k + '" aria-pressed="' + vis.has(s.k) + '"><i></i>' + esc(s.nombre) + '</button>').join('');
+  el.querySelectorAll('button').forEach((b) => b.onclick = () => {
+    const k = isNaN(+b.dataset.k) ? b.dataset.k : +b.dataset.k;
+    if (vis.has(k)) { if (vis.size > 1) vis.delete(k); } else vis.add(k);
+    leyenda(el, series, vis, alCambiar); alCambiar();
+  });
+}
+// Gráfica de líneas genérica: una sola escala; null = sin dato (la línea se corta)
+function lineas(svg, cfg) {
+  const W = svg.clientWidth, H2 = svg.clientHeight; if (!W) return;
+  const tip = svg.parentNode.querySelector('.tip');
+  const { labels, largo, series } = cfg, nX = labels.length;
+  if (!nX || !series.length) { svg.innerHTML = '<text x="' + W / 2 + '" y="' + H2 / 2 + '" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Sin datos en este periodo</text>'; tip.classList.add('hidden'); return; }
+  const ml = 44, mr = 12, mt = 12, mb = 28;
+  let hi = 0; for (const s of series) for (const v of s.vals) if (v != null) hi = Math.max(hi, v);
+  if (!hi) hi = 1;
+  const paso = Math.pow(10, Math.floor(Math.log10(hi / 4))), mult = [1, 2, 2.5, 5, 10].find((m) => hi / (m * paso) <= 4.5) || 10, step = mult * paso;
+  hi = Math.ceil(hi / step) * step;
+  const x = (i) => ml + (nX === 1 ? (W - ml - mr) / 2 : (i * (W - ml - mr)) / (nX - 1));
+  const y = (v) => mt + ((hi - v) * (H2 - mt - mb)) / hi;
+  let g = '';
+  for (let v = 0; v <= hi + step / 2; v += step) g += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="currentColor" stroke-opacity="' + (v === 0 ? '.45' : '.12') + '"/><text x="' + (ml - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="currentColor" opacity=".65">' + tablas.format(v) + '</text>';
+  const nl = Math.max(1, Math.floor((W - ml - mr) / 64)), cada = Math.max(1, Math.ceil(nX / nl));
+  labels.forEach((l, i) => { if (i % cada === 0) g += '<text x="' + x(i) + '" y="' + (H2 - 8) + '" text-anchor="middle" font-size="11" fill="currentColor" opacity=".65">' + esc(l) + '</text>'; });
+  for (const s of series) {
+    let tramo = [];
+    const cerrar = () => { if (tramo.length > 1) g += '<polyline fill="none" stroke="' + s.c + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' + tramo.join(' ') + '"/>'; tramo = []; };
+    s.vals.forEach((v, i) => { if (v == null) cerrar(); else tramo.push(x(i).toFixed(1) + ',' + y(v).toFixed(1)); }); cerrar();
+    if (nX <= 60) g += s.vals.map((v, i) => v == null ? '' : '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="4" fill="' + s.c + '" stroke="var(--card)" stroke-width="2"/>').join('');
+  }
+  g += '<line class="guia" y1="' + mt + '" y2="' + (H2 - mb) + '" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" visibility="hidden"/><g class="marcas"></g>';
+  svg.innerHTML = g;
+  const tocar = (ev) => {
+    const rect = svg.getBoundingClientRect(), px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
+    const i = Math.max(0, Math.min(nX - 1, Math.round(((px - ml) / (W - ml - mr)) * (nX - 1)))), gx = x(i);
+    const gu = svg.querySelector('.guia'); gu.setAttribute('x1', gx); gu.setAttribute('x2', gx); gu.setAttribute('visibility', 'visible');
+    svg.querySelector('.marcas').innerHTML = series.map((s) => s.vals[i] == null ? '' : '<circle cx="' + gx + '" cy="' + y(s.vals[i]) + '" r="6" fill="' + s.c + '" stroke="var(--card)" stroke-width="2"/>').join('');
+    tip.innerHTML = '<b>' + esc(largo[i]) + '</b>' + series.map((s) => '<div><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + s.c + ';margin-right:6px"></i>' + esc(s.nombre) + '</span><b>' + (s.vals[i] == null ? 'sin datos' : tablas.format(s.vals[i])) + '</b></div>').join('') + (cfg.extra ? cfg.extra(i) : '');
+    tip.classList.remove('hidden');
+    const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(W - tw, gx > W / 2 ? gx - tw - 10 : gx + 10)) + 'px';
+  };
+  svg.onpointermove = tocar; svg.onpointerdown = tocar; svg.ontouchmove = tocar;
+  svg.onpointerleave = () => { tip.classList.add('hidden'); svg.querySelector('.guia').setAttribute('visibility', 'hidden'); svg.querySelector('.marcas').innerHTML = ''; };
+}
+// Barras apiladas (vendido + pedidos) por día de la semana
+function barras(svg, cfg) {
+  const W = svg.clientWidth, H2 = svg.clientHeight; if (!W) return;
+  const tip = svg.parentNode.querySelector('.tip');
+  const { labels, largo, series } = cfg, nX = labels.length;
+  const tot = labels.map((_, i) => series.reduce((a, s) => a + (s.vals[i] || 0), 0));
+  let hi = Math.max(1, ...tot);
+  const paso = Math.pow(10, Math.floor(Math.log10(hi / 4))), mult = [1, 2, 2.5, 5, 10].find((m) => hi / (m * paso) <= 4.5) || 10, step = mult * paso;
+  hi = Math.ceil(hi / step) * step;
+  const ml = 44, mr = 12, mt = 18, mb = 28, bw = Math.min(44, ((W - ml - mr) / nX) * 0.6);
+  const cx = (i) => ml + ((i + 0.5) * (W - ml - mr)) / nX, y = (v) => mt + ((hi - v) * (H2 - mt - mb)) / hi;
+  let g = '';
+  for (let v = 0; v <= hi + step / 2; v += step) g += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="currentColor" stroke-opacity="' + (v === 0 ? '.45' : '.12') + '"/><text x="' + (ml - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="currentColor" opacity=".65">' + tablas.format(v) + '</text>';
+  labels.forEach((l, i) => {
+    let base = 0;
+    series.forEach((s, j) => {
+      const v = s.vals[i] || 0; if (!v) return;
+      const top = j === series.length - 1 || series.slice(j + 1).every((z) => !(z.vals[i] || 0));
+      const y0 = y(base), y1 = y(base + v) + (base ? 0 : 0), h = Math.max(0, y0 - y1 - (base ? 2 : 0));
+      const r = top ? Math.min(4, h / 2) : 0, x0 = cx(i) - bw / 2;
+      g += top ? '<path d="M' + x0 + ',' + (y1 + h) + 'V' + (y1 + r) + 'Q' + x0 + ',' + y1 + ' ' + (x0 + r) + ',' + y1 + 'H' + (x0 + bw - r) + 'Q' + (x0 + bw) + ',' + y1 + ' ' + (x0 + bw) + ',' + (y1 + r) + 'V' + (y1 + h) + 'Z" fill="' + s.c + '"/>'
+        : '<rect x="' + x0 + '" y="' + y1 + '" width="' + bw + '" height="' + h + '" fill="' + s.c + '"/>';
+      base += v;
+    });
+    if (tot[i]) g += '<text x="' + cx(i) + '" y="' + (y(tot[i]) - 5) + '" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">' + tablas.format(tot[i]) + '</text>';
+    g += '<text x="' + cx(i) + '" y="' + (H2 - 8) + '" text-anchor="middle" font-size="11" fill="currentColor" opacity=".65">' + esc(l) + '</text>';
+    g += '<rect class="hit" data-i="' + i + '" x="' + (cx(i) - (W - ml - mr) / nX / 2) + '" y="' + mt + '" width="' + (W - ml - mr) / nX + '" height="' + (H2 - mt - mb) + '" fill="transparent"/>';
+  });
+  svg.innerHTML = g;
+  svg.querySelectorAll('.hit').forEach((h) => {
+    const ver = () => {
+      const i = +h.dataset.i;
+      tip.innerHTML = '<b>' + esc(largo[i]) + '</b>' + series.map((s) => '<div><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + s.c + ';margin-right:6px"></i>' + esc(s.nombre) + '</span><b>' + tablas.format(s.vals[i] || 0) + '</b></div>').join('') + '<div><span>Total</span><b>' + tablas.format(tot[i]) + '</b></div>' + (cfg.extra ? cfg.extra(i) : '');
+      tip.classList.remove('hidden'); const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(W - tw, cx(i) > W / 2 ? cx(i) - tw - 10 : cx(i) + 10)) + 'px';
+    };
+    h.onpointerenter = ver; h.onpointerdown = ver;
+  });
+  svg.onpointerleave = () => tip.classList.add('hidden');
+}
+function tablaDatos(el, cab, filas) { el.innerHTML = '<tr>' + cab.map((c) => '<th>' + esc(c) + '</th>').join('') + '</tr>' + filas.map((f) => '<tr>' + f.map((v, i) => i ? '<td' + (v == null ? ' class="nd"' : '') + '>' + (v == null ? '—' : tablas.format(v)) + '</td>' : '<td>' + esc(v) + '</td>').join('') + '</tr>').join(''); }
+function pintarGrafProd() {
+  const [desde, hasta] = rangoGraf();
+  if (!desde || !hasta || desde > hasta) { $('gMsg').textContent = 'Elige un rango de fechas válido.'; return; }
+  const f = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+  const filas0 = agrupar(desde, hasta, GP.g), prom = GP.modo === 'prom';
+  // Periodos sin datos quedan vacíos (la línea se corta) para no unir, por ejemplo, 2021 con 2023
+  const filas = [];
+  if (filas0.length) {
+    const sig = (k) => { if (GP.g === 'day') return masDias(k, 1); if (GP.g === 'week') return masDias(k, 7); const d = new Date(k + 'T12:00:00'); if (GP.g === 'month') d.setMonth(d.getMonth() + 1); else d.setFullYear(d.getFullYear() + 1); return isoLocal(d); };
+    const por = new Map(filas0.map((r) => [r.periodo, r]));
+    for (let k = filas0[0].periodo; k <= filas0[filas0.length - 1].periodo; k = sig(k)) filas.push(por.get(k) || { periodo: k, dias: 0 });
+  }
+  $('gMsg').className = 'where' + (P.error ? ' bad' : '');
+  $('gMsg').textContent = P.error || ('Del ' + f(desde) + ' al ' + f(hasta) + (filas0.length ? '' : ' · sin datos en este periodo'));
+  // 1. Tablas por periodo
+  const v1 = (r, k) => !r.dias ? null : prom ? r[k] / r.dias : r[k];
+  const s1 = SP.filter((s) => GP.vis1.has(s.k)).map((s) => ({ ...s, vals: filas.map((r) => r.dias ? Math.round(v1(r, s.k) * 10) / 10 : null) }));
+  leyenda($('g1Leg'), SP, GP.vis1, pintarGrafProd);
+  const g1 = { labels: filas.map((r) => etiquetaP(r.periodo, GP.g)), largo: filas.map((r) => etiquetaP(r.periodo, GP.g, true)), series: s1, extra: (i) => GP.g === 'day' ? '' : '<div><span>Días con datos</span><b>' + filas[i].dias + '</b></div>' };
+  if (GP.g === 'day') g1.extra = (i) => filas[i].dias ? '' : '<div><span>Sin captura</span><b>—</b></div>';
+  lineas($('g1'), g1); G1 = g1;
+  tablaDatos($('g1Tabla'), ['Periodo', ...SP.map((s) => s.nombre + (prom ? ' (prom./día)' : '')), 'Días'], filas0.slice().reverse().map((r) => [etiquetaP(r.periodo, GP.g, true), ...SP.map((s) => Math.round(v1(r, s.k) * 10) / 10), r.dias]));
+  // 2. Promedio por día de la semana (lunes a domingo)
+  const orden = [1, 2, 3, 4, 5, 6, 0], NOMD = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const acc = orden.map(() => ({ n: 0, vendido: 0, pedido: 0, manana: 0, tarde: 0 }));
+  for (const [fe, r] of P.todo) { if (fe < desde || fe > hasta) continue; const a = acc[orden.indexOf(new Date(fe + 'T12:00:00').getDay())]; a.n++; a.vendido += pVendido(r); a.pedido += pVal(r, 'pedido'); a.manana += pVal(r, 'manana'); a.tarde += pVal(r, 'tarde'); }
+  const pr = (a, k) => a.n ? Math.round((a[k] / a.n) * 10) / 10 : 0;
+  const S2 = SP.slice(0, 2);
+  leyenda($('g2Leg'), S2, GP.vis2, pintarGrafProd);
+  const g2 = { labels: orden.map((d) => DIAS3[d]), largo: orden.map((d) => NOMD[d]), series: S2.filter((s) => GP.vis2.has(s.k)).map((s) => ({ ...s, vals: acc.map((a) => pr(a, s.k)) })), extra: (i) => '<div><span>Mañana / Tarde</span><b>' + tablas.format(pr(acc[i], 'manana')) + ' / ' + tablas.format(pr(acc[i], 'tarde')) + '</b></div><div><span>Días promediados</span><b>' + acc[i].n + '</b></div>' };
+  barras($('g2'), g2); G2 = g2;
+  tablaDatos($('g2Tabla'), ['Día', 'Mañana', 'Tarde', 'Vendido', 'Pedidos', 'Días'], orden.map((d, i) => [NOMD[d], pr(acc[i], 'manana'), pr(acc[i], 'tarde'), pr(acc[i], 'vendido'), pr(acc[i], 'pedido'), acc[i].n]));
+  // 3. Comparar años: promedio diario por mes, todo el historial
+  const meses = agrupar('1900-01-01', '2999-12-31', 'month');
+  const anios = [...new Set(meses.map((r) => +r.periodo.slice(0, 4)))].sort();
+  if (!GP.vis3) GP.vis3 = new Set(anios.filter((y) => meses.filter((r) => +r.periodo.slice(0, 4) === y).length >= 3).slice(-3));
+  const S3 = anios.map((y) => ({ k: y, nombre: String(y), c: colorAnio(y) }));
+  leyenda($('g3Leg'), S3, GP.vis3, pintarGrafProd);
+  const val3 = (y, m) => { const r = meses.find((x) => x.periodo === y + '-' + String(m + 1).padStart(2, '0') + '-01'); return r ? Math.round((r[GP.k3] / r.dias) * 10) / 10 : null; };
+  const g3 = { labels: MESC, largo: MESC.map((m) => m), series: S3.filter((s) => GP.vis3.has(s.k)).map((s) => ({ ...s, vals: MESC.map((_, m) => val3(s.k, m)) })) };
+  lineas($('g3'), g3); G3 = g3;
+  tablaDatos($('g3Tabla'), ['Mes', ...anios.map(String)], MESC.map((m, i) => [m, ...anios.map((y) => val3(y, i))]));
+}
+let G1 = null, G2 = null, G3 = null;
+const roP = new ResizeObserver(() => { if (S.vista === 'p_graf') { if (G1) lineas($('g1'), G1); if (G2) barras($('g2'), G2); if (G3) lineas($('g3'), G3); } });
+['g1', 'g2', 'g3'].forEach((id) => roP.observe($(id).parentNode));
+document.querySelectorAll('.segPG button').forEach((b) => b.onclick = () => { GP.g = b.dataset.g; document.querySelectorAll('.segPG button').forEach((x) => x.setAttribute('aria-pressed', x === b)); pintarGrafProd(); });
+document.querySelectorAll('.segPM button').forEach((b) => b.onclick = () => { GP.modo = b.dataset.m; document.querySelectorAll('.segPM button').forEach((x) => x.setAttribute('aria-pressed', x === b)); pintarGrafProd(); });
+document.querySelectorAll('.segPY button').forEach((b) => b.onclick = () => { GP.k3 = b.dataset.k; document.querySelectorAll('.segPY button').forEach((x) => x.setAttribute('aria-pressed', x === b)); pintarGrafProd(); });
+$('gRango').onchange = () => {
+  const v = $('gRango').value, c = v === 'custom'; $('gCustom').classList.toggle('hidden', !c);
+  if (c && !$('gDesde').value) { $('gHasta').value = todayISO(); $('gDesde').value = masDias(todayISO(), -90); }
+  if (v === 'todo' && (GP.g === 'day' || GP.g === 'week')) GP.g = 'month';
+  if (v === '90' && GP.g === 'year') GP.g = 'week';
+  document.querySelectorAll('.segPG button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.g === GP.g));
+  pintarGrafProd();
+};
+$('gDesde').onchange = $('gHasta').onchange = pintarGrafProd;
+
+// ---------- Eventos de captura ----------
+function cambiarDiaProd(k) { $('pFecha').value = masDias($('pFecha').value, k); pintarDiaProd(); }
+$('pPrev').onclick = () => cambiarDiaProd(-1);
+$('pNext').onclick = () => cambiarDiaProd(1);
+$('pHoy').onclick = () => { $('pFecha').value = todayISO(); pintarDiaProd(); };
+$('pReload').onclick = async () => { $('pWhere').textContent = 'Cargando…'; await cargarProduccion(true); pintarDiaProd(); };
+$('pFecha').onchange = () => { if (!$('pFecha').value) $('pFecha').value = todayISO(); pintarDiaProd(); };
+$('pSave').onclick = guardarProd;
+$('pDescartar').onclick = () => { pintarDiaProd(); toast('Cambios descartados.'); };
+document.addEventListener('input', (e) => { if (e.target.closest('#pCapView')) refreshProd(); });
+document.querySelectorAll('#ptabs button').forEach((b) => b.onclick = () => vista(b.dataset.v));
+$('goFin').onclick = () => vista('captura');
+$('goProd').onclick = () => vista('p_captura');
+$('goHome').onclick = () => vista('inicio');
+
 // ================= Configuración =================
 $('openCfg').onclick = () => {
   $('cfgUser').textContent = S.perfil.nombre + ' (' + S.perfil.usuario + ')';
@@ -1561,7 +2140,8 @@ $('openCfg').onclick = () => {
 };
 $('closeCfg').onclick = () => $('cfg').close();
 $('salir').onclick = async () => {
-  if (cola().length && !(await preguntar('Hay capturas sin enviar', 'Si cierras sesión ahora se perderán ' + cola().length + ' capturas guardadas en este teléfono. Conéctate a internet para enviarlas primero. ¿Cerrar sesión de todos modos?'))) return;
+  const pendTot = cola().length + colaP().length;
+  if (pendTot && !(await preguntar('Hay capturas sin enviar', 'Si cierras sesión ahora se perderán ' + pendTot + ' capturas guardadas en este teléfono. Conéctate a internet para enviarlas primero. ¿Cerrar sesión de todos modos?'))) return;
   try { await api.salir(); } catch {}
   for (const k of Object.keys(localStorage)) if (k.startsWith('fin2.')) local.del(k.slice(5));
   S.user = null; S.perfil = null; $('cfg').close(); mostrarLogin();
@@ -1599,7 +2179,7 @@ let kpT = null;
 function marcarTactil() { if (tactil) document.querySelectorAll('main input.num').forEach((i) => i.setAttribute('inputmode', 'none')); }
 function kpShow(input) {
   kpT = input;
-  const lab = input.id === 'cContado' ? 'Efectivo contado' : input.dataset.c ? (S.porClave[input.dataset.c] || {}).nombre : (input.closest('.prov')?.querySelector('input')?.value || 'Proveedor') + ' · monto';
+  const lab = input.dataset.p ? PNOM[input.dataset.p] + ' · tablas' : input.id === 'cContado' ? 'Efectivo contado' : input.dataset.c ? (S.porClave[input.dataset.c] || {}).nombre : (input.closest('.prov')?.querySelector('input')?.value || 'Proveedor') + ' · monto';
   $('kpLbl').textContent = lab || 'Monto';
   $('kp').classList.remove('hidden'); document.body.classList.add('kpOpen'); kpUpd();
   setTimeout(() => input.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
@@ -1608,7 +2188,8 @@ function kpHide() { $('kp').classList.add('hidden'); document.body.classList.rem
 function kpUpd() {
   const v = kpT ? kpT.value : ''; $('kpExpr').textContent = v || '0';
   const p = E.parseAmount(v);
-  $('kpTot').textContent = p.kind === 'formula' ? '= ' + money.format(p.value) : p.kind === 'error' ? 'Revisa el monto' : '';
+  const fmtK = kpT && kpT.dataset.p ? (x) => tb(x) : (x) => money.format(x);
+  $('kpTot').textContent = p.kind === 'formula' ? '= ' + fmtK(p.value) : p.kind === 'error' ? 'Revisa el monto' : '';
 }
 document.querySelectorAll('#kp button').forEach((b) => {
   b.addEventListener('pointerdown', (e) => e.preventDefault());
@@ -1622,7 +2203,7 @@ document.querySelectorAll('#kp button').forEach((b) => {
     else if (k === '.') { const last = v.split(/[+\-]/).pop(); if (!last.includes('.')) v += last === '' ? '0.' : '.'; }
     else { if (v === '0') v = ''; v += k; }
     if (kpT.id === 'f_efectivo_real') S.realManual = true;
-    kpT.value = v; kpUpd(); refresh(); if (kpT.closest('#corteView')) refreshCorte();
+    kpT.value = v; kpUpd(); refresh(); if (kpT.closest('#corteView')) refreshCorte(); if (kpT.closest('#pCapView')) refreshProd();
   };
 });
 document.addEventListener('focusin', (e) => {
