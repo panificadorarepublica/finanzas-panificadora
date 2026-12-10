@@ -1018,7 +1018,7 @@ function supabaseApi() {
     async prodTodo() {
       const out = [];
       for (let i = 0; ; i += 1000) {
-        const r = chk(await sb.from('produccion_bolillo').select('fecha,sobrante_ayer,crudo,manana,tarde,pedido,nota,origen,actualizado_por,actualizado_en').order('fecha').range(i, i + 999));
+        const r = chk(await sb.from('produccion_bolillo').select(['fecha', ...PNUM, 'nota', 'origen', 'actualizado_por', 'actualizado_en'].join(',')).order('fecha').range(i, i + 999));
         out.push(...r); if (r.length < 1000) break;
       }
       return out;
