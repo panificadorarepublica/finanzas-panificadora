@@ -1818,8 +1818,16 @@ async function abrirCapturaProd() {
 // diferencia se horneó ayer en la tarde y se suma al horneado de ayer).
 const crudoAyer = (iso) => { const prev = P.todo.get(masDias(iso, -1)); return prev ? { v: pVal(prev, 'crudo_producido'), de: masDias(iso, -1) } : null; };
 const crudoInicial = (iso, r) => { if (r) return pVal(r, 'crudo'); const ca = crudoAyer(iso); return ca ? ca.v : 0; };
+// Al tocar el crudo producido ajustado (o el botón Corregir lo producido) se pasa a escribir lo que se produjo.
+function activarCpEdit() {
+  const i = $('p_crudo_producido'); if (!i || P.cpEdit || !P.aj || !P.aj.cpFijo) return;
+  P.cpEdit = true;
+  i.readOnly = false; i.removeAttribute('tabindex'); i.removeAttribute('aria-readonly'); i.style.opacity = ''; i.value = String(P.aj.cp);
+  const n = $('pCpEdit') && $('pCpEdit').parentNode; if (n) n.textContent = 'Escribe lo que se produjo de crudo. Las crudas que amanecieron el ' + fCorta(P.aj.de) + ' no cambian.';
+  marcarTactil(); refreshProd();
+}
 // El día siguiente "sigue" al crudo producido si sus crudas que amanecieron no se corrigieron (son iguales a lo producido).
-const sigSigue = (sig) => !!sig && sig.origen !== 'excel' && !!P.prefill && pVal(sig, 'crudo') === pVal(P.prefill, 'crudo_producido');
+const sigSigue = (sig) => !!sig && sig.origen !== 'excel' && pVal(sig, 'crudo') === pVal(P.prefill, 'crudo_producido');
 function pintarDiaProd() {
   const iso = $('pFecha').value, r = P.todo.get(iso) || null;
   const d = new Date(iso + 'T12:00:00');
@@ -1838,12 +1846,7 @@ function pintarDiaProd() {
   $('pCampos').innerHTML = PDIA.map((k) => k === 'tarde' ? pCampo('tarde', r && pVal(r, 'tarde') + (P.aj ? P.aj.delta : 0), false, P.aj ? '<span id="pTardeNota"></span>' : '')
     : k === 'crudo_producido' && P.aj && P.aj.cpFijo ? pCampo(k, P.aj.cpAdj, true, 'Se produjeron ' + tablas.format(P.aj.cp) + '; amanecieron ' + tablas.format(P.aj.cpAdj) + ' crudas el ' + esc(fCorta(P.aj.de)) + '. <button type="button" class="btn" id="pCpEdit" style="padding:2px 10px;min-height:0;font-size:13px">Corregir lo producido</button>')
     : pCampo(k, r && r[k])).join('');
-  if ($('pCpEdit')) $('pCpEdit').onclick = () => {
-    const i = $('p_crudo_producido'); P.cpEdit = true;
-    i.readOnly = false; i.removeAttribute('tabindex'); i.style.opacity = ''; i.value = String(P.aj.cp);
-    $('pCpEdit').parentNode.textContent = 'Escribe lo que se produjo de crudo. Las crudas que amanecieron el ' + fCorta(P.aj.de) + ' no cambian.';
-    marcarTactil(); refreshProd(); i.focus();
-  };
+  if ($('pCpEdit')) $('pCpEdit').onclick = () => { activarCpEdit(); $('p_crudo_producido').focus(); };
   $('pNota').value = (r && r.nota) || '';
   $('pQuien').textContent = r && !r.pendiente && r.actualizado_por ? 'Última modificación: ' + quien(r) : '';
   marcarTactil(); P.sucio = false; refreshProd();
@@ -2384,6 +2387,7 @@ document.querySelectorAll('#kp button').forEach((b) => {
   };
 });
 document.addEventListener('focusin', (e) => {
+  if (e.target.id === 'p_crudo_producido') activarCpEdit();
   if (e.target.matches('main input.num') && !e.target.disabled) { if (tactil) kpShow(e.target); }
   else if (!e.target.closest('#kp') && kpT) kpHide();
 });
