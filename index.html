@@ -231,37 +231,16 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
   </section>
 
   <section id="corteView" class="hidden">
-    <div class="card">
-      <h2>Acumulado de efectivo real</h2>
-      <label>Ver por</label>
-      <div class="seg segA" role="group" aria-label="Ver por" style="grid-template-columns:repeat(2,1fr)">
-        <button data-a="dia" aria-pressed="true">Día</button><button data-a="semana" aria-pressed="false">Semana</button>
-      </div>
-      <div style="margin-top:12px"><label for="aRango">Semanas</label>
-        <select id="aRango">
-          <option value="0">Esta semana</option>
-          <option value="1">Semana pasada</option>
-          <option value="4" selected>Últimas 4 semanas</option>
-          <option value="mes">Este mes</option>
-          <option value="anio">Este año</option>
-          <option value="custom">Elegir semanas…</option>
-        </select>
-      </div>
-      <div class="row2 hidden" id="aCustom" style="margin-top:12px">
-        <div><label for="aDesde">Desde la semana del</label><input type="date" id="aDesde"></div>
-        <div><label for="aHasta">Hasta la semana del</label><input type="date" id="aHasta"></div>
-      </div>
-      <div class="where" id="aMsg"></div>
+    <div class="card" id="corteSel">
+      <h2>Corte semanal</h2>
+      <div class="navd" style="grid-template-columns:46px minmax(0,1fr) 46px"><button class="btn" id="cPrev" aria-label="Semana anterior">‹</button><button class="btn" id="cHoy">Semana pasada</button><button class="btn" id="cNext" aria-label="Semana siguiente">›</button></div>
+      <div class="where" id="cMsg"></div>
+      <div class="where" id="aMsg" style="margin-top:2px"></div>
     </div>
     <div class="card acumtot" id="aTot"></div>
     <div class="card">
       <div class="scroll"><table class="dt acum" id="aTabla"></table></div>
-      <p class="hint">Toca una semana (o un día) para ver su corte abajo. Cantidades en pesos. Solo aparecen los días que tienen efectivo real. La semana va de lunes a domingo. El acumulado suma de arriba hacia abajo dentro del periodo elegido y descuenta los pagos de cada corte semanal; si en el corte se capturó lo contado, también ajusta el sobrante o faltante.</p>
-    </div>
-    <div class="card" id="corteSel">
-      <h2>Corte de la semana</h2>
-      <div class="navd" style="grid-template-columns:46px minmax(0,1fr) 46px"><button class="btn" id="cPrev" aria-label="Semana anterior">‹</button><button class="btn" id="cHoy">Semana pasada</button><button class="btn" id="cNext" aria-label="Semana siguiente">›</button></div>
-      <div class="where" id="cMsg"></div>
+      <p class="hint">Acumulado de la semana elegida, día por día. Cantidades en pesos. Solo aparecen los días que tienen efectivo real. La semana va de lunes a domingo. El acumulado suma de arriba hacia abajo y al final descuenta los pagos del corte; si se capturó lo contado, también ajusta el sobrante o faltante.</p>
     </div>
     <div class="card">
       <h2>Efectivo de la semana</h2>
@@ -1582,7 +1561,7 @@ function vista(v) {
   $('pfoot').classList.toggle('hidden', v !== 'p_captura');
   window.scrollTo(0, 0);
   if (v === 'graficos') abrirGraficos();
-  if (v === 'corte') { if (!K.semana) K.semana = new Date().getDay() === 0 ? lunes(todayISO()) : lunes(masDias(todayISO(), -7)); /* domingo: semana en curso; resto: semana pasada */ cargarCorte(); cargarAcumulado(); }
+  if (v === 'corte') { if (!K.semana) K.semana = new Date().getDay() === 0 ? lunes(todayISO()) : lunes(masDias(todayISO(), -7)); /* domingo: semana en curso; resto: semana pasada */ cargarCorte(); }
   if (v === 'p_captura') abrirCapturaProd();
   if (v === 'p_hist') abrirHistorial();
   if (v === 'p_graf') abrirGrafProd();
@@ -1593,15 +1572,8 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => vista
 const A = { modo: 'dia' };
 const lunes = (iso) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoLocal(d); };
 const masDias = (iso, k) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + k); return isoLocal(d); };
-function rangoAcum() {
-  const hoy = todayISO(), lun = lunes(hoy), v = $('aRango').value;
-  if (v === '0') return [lun, masDias(lun, 6)];
-  if (v === '1') return [masDias(lun, -7), masDias(lun, -1)];
-  if (v === '4') return [masDias(lun, -21), masDias(lun, 6)];
-  if (v === 'mes') return [hoy.slice(0, 8) + '01', hoy];
-  if (v === 'anio') return [hoy.slice(0, 5) + '01-01', hoy];
-  const a = $('aDesde').value, b = $('aHasta').value;
-  return a && b ? [lunes(a), masDias(lunes(b), 6)] : [null, null];
+function rangoAcum() { // el acumulado es de la misma semana del corte
+  return K.semana ? [K.semana, masDias(K.semana, 6)] : [null, null];
 }
 const DIAS3 = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const fCorta = (iso) => { const d = new Date(iso + 'T12:00:00'); return DIAS3[d.getDay()] + ' ' + d.getDate() + ' ' + MESC[d.getMonth()]; };
@@ -1609,7 +1581,7 @@ const pesos = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 0, maximum
 const celda = (v, cls) => '<td class="' + (cls || '') + (v < 0 ? ' neg' : '') + '">' + pesos.format(v) + '</td>';
 async function cargarAcumulado() {
   const [desde, hasta] = rangoAcum();
-  if (!desde || desde > hasta) { $('aMsg').textContent = 'Elige las semanas.'; return; }
+  if (!desde || desde > hasta) return;
   $('aMsg').className = 'where'; $('aMsg').textContent = 'Cargando…';
   try {
     const [dias, cortes] = await Promise.all([api.acumulado(desde, hasta), api.cortes(masDias(lunes(desde), 0), hasta)]);
@@ -1619,17 +1591,17 @@ async function cargarAcumulado() {
       .map((c) => ({ semana: String(c.semana).slice(0, 10), contado: c.contado_expresion ? +c.contado : null, pagos: (c.pagos_corte || []).reduce((x, p) => x + +p.monto, 0) }));
     const realSemana = (lun) => filas.filter((r) => lunes(r.fecha) === lun).reduce((x, r) => x + r.m + r.t, 0);
     const f = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
-    $('aMsg').textContent = 'Del ' + f(desde) + ' al ' + f(hasta);
+    $('aMsg').textContent = '';
     let acum = 0, totReal = 0, totPagos = 0, totDif = 0, html;
     const ajustes = (c) => { const dif = c.contado === null ? 0 : Math.round((c.contado - realSemana(c.semana)) * 100) / 100; return { dif, pagos: c.pagos }; };
     if (A.modo === 'dia') {
       const eventos = [...filas.map((r) => ({ k: r.fecha + '0', r })), ...cs.map((c) => ({ k: masDias(c.semana, 6) + '1', c }))].sort((x, y) => (x.k < y.k ? -1 : 1));
       html = '<tr><th>Día</th><th>Mañana</th><th>Tarde</th><th>Total</th><th>Acumulado</th></tr>' + eventos.map((e) => {
-        if (e.r) { const tot = e.r.m + e.r.t; acum += tot; totReal += tot; return '<tr class="click" data-sem="' + lunes(e.r.fecha) + '"><td>' + esc(fCorta(e.r.fecha)) + '</td>' + celda(e.r.m) + celda(e.r.t) + celda(tot) + celda(acum, 'ac') + '</tr>'; }
+        if (e.r) { const tot = e.r.m + e.r.t; acum += tot; totReal += tot; return '<tr><td>' + esc(fCorta(e.r.fecha)) + '</td>' + celda(e.r.m) + celda(e.r.t) + celda(tot) + celda(acum, 'ac') + '</tr>'; }
         const { dif, pagos } = ajustes(e.c); let h = '';
         if (dif) { acum += dif; totDif += dif; h += '<tr class="corte"><td colspan="3">Corte ' + esc(fCorta(e.c.semana)) + ': ' + (dif > 0 ? 'sobrante' : 'faltante') + ' al contar</td>' + celda(dif) + celda(acum, 'ac') + '</tr>'; }
         acum -= pagos; totPagos += pagos;
-        h += '<tr class="corte click" data-sem="' + e.c.semana + '"><td colspan="3">Pagos con el corte ' + esc(fCorta(e.c.semana)) + ' – ' + esc(fCorta(masDias(e.c.semana, 6))) + '</td>' + celda(-pagos) + celda(acum, 'ac') + '</tr>';
+        h += '<tr class="corte"><td colspan="3">Pagos con el corte ' + esc(fCorta(e.c.semana)) + ' – ' + esc(fCorta(masDias(e.c.semana, 6))) + '</td>' + celda(-pagos) + celda(acum, 'ac') + '</tr>';
         return h;
       }).join('');
     } else {
@@ -1640,33 +1612,17 @@ async function cargarAcumulado() {
       html = '<tr><th>Semana</th><th>Real</th><th>Pagos</th><th>Queda</th><th>Acum.</th></tr>' + [...sem.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1)).map(([k, x]) => {
         const c = cs.find((z) => z.semana === k); const { dif, pagos } = c ? ajustes(c) : { dif: 0, pagos: 0 };
         const queda = x.tot + dif - pagos; acum += queda; totReal += x.tot; totPagos += pagos; totDif += dif;
-        return '<tr class="click" data-sem="' + k + '"><td>' + esc(fSem(k)) + (dif ? '<br><small>' + (dif > 0 ? 'sobrante ' : 'faltante ') + esc(pesos.format(Math.abs(dif))) + '</small>' : '') + '</td>' + celda(x.tot) + celda(pagos ? -pagos : 0) + celda(queda) + celda(acum, 'ac') + '</tr>';
+        return '<tr><td>' + esc(fSem(k)) + (dif ? '<br><small>' + (dif > 0 ? 'sobrante ' : 'faltante ') + esc(pesos.format(Math.abs(dif))) + '</small>' : '') + '</td>' + celda(x.tot) + celda(pagos ? -pagos : 0) + celda(queda) + celda(acum, 'ac') + '</tr>';
       }).join('');
     }
     $('aTabla').innerHTML = filas.length || cs.length ? html : '<tr><td>No hay días con efectivo real en estas semanas.</td></tr>';
-    $('aTabla').querySelectorAll('tr[data-sem]').forEach((tr) => tr.onclick = () => abrirCorteSemana(tr.dataset.sem));
     $('aTot').innerHTML = '<span>Efectivo acumulado después de pagos</span><b' + (acum < 0 ? ' style="color:#c0392b"' : '') + '>' + money.format(acum) + '</b><span>Efectivo real ' + money.format(totReal) + (totDif ? ' · ' + (totDif > 0 ? 'sobrantes +' : 'faltantes −') + money.format(Math.abs(totDif)) : '') + ' · pagos con cortes −' + money.format(totPagos) + ' · ' + filas.length + (filas.length === 1 ? ' día' : ' días') + ' con efectivo real</span>';
   } catch (e) {
     $('aMsg').className = 'where bad';
     $('aMsg').textContent = esRed(e) ? 'El acumulado necesita conexión a internet.' : mensajeError(e);
   }
 }
-document.querySelectorAll('.segA button').forEach((b) => b.onclick = () => {
-  A.modo = b.dataset.a; document.querySelectorAll('.segA button').forEach((x) => x.setAttribute('aria-pressed', x === b)); cargarAcumulado();
-});
-$('aRango').onchange = () => {
-  const c = $('aRango').value === 'custom'; $('aCustom').classList.toggle('hidden', !c);
-  if (c && !$('aDesde').value) { $('aHasta').value = todayISO(); $('aDesde').value = masDias(todayISO(), -28); }
-  cargarAcumulado();
-};
-$('aDesde').onchange = $('aHasta').onchange = cargarAcumulado;
-
-// Abre en la parte de abajo el corte de la semana que se tocó en la tabla del acumulado
-function abrirCorteSemana(lun) {
-  if (K.sucio) return toast('Guarda o descarta los cambios del corte antes de cambiar de semana.', 'bad');
-  K.semana = lun; cargarCorte();
-  $('corteSel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
+// (v27) Ya no hay filtros propios: el acumulado sigue a la semana elegida en el corte.
 
 // ================= Corte semanal =================
 const K = { semana: null, prefill: null, calc: 0, sucio: false };
@@ -1681,6 +1637,7 @@ function pagoRow(name, amount) {
 const leerPagos = () => [...$('cPagos').children].map((d) => { const i = d.querySelectorAll('input'); return { name: i[0].value.trim().toUpperCase(), amount: i[1].value.trim() }; }).filter((p) => p.name || p.amount);
 const estadoCorte = () => JSON.stringify([E.parseAmount($('cContado').value).text, $('cNota').value.trim(), claveProvs(leerPagos())]);
 async function cargarCorte() {
+  cargarAcumulado();
   const lun = K.semana, dom = masDias(lun, 6);
   $('cMsg').className = 'where';
   $('cMsg').innerHTML = '<b>Semana del ' + esc(fCorta(lun)) + ' al ' + esc(fCorta(dom)) + ' ' + dom.slice(0, 4) + '</b>' + (lunes(todayISO()) === lun ? ' · semana en curso' : '');
@@ -1735,7 +1692,7 @@ async function guardarCorte() {
   S.busy = true; $('cGuardar').textContent = 'Guardando…'; $('cGuardar').disabled = true;
   try {
     await api.guardarCorte(K.semana, E.parseAmount($('cContado').value).text, $('cNota').value.trim(), pagos.map((p) => ({ proveedor: p.name, expresion: E.parseAmount(p.amount).text || '0' })));
-    toast('Corte guardado.', 'ok'); K.sucio = false; await cargarCorte(); cargarAcumulado();
+    toast('Corte guardado.', 'ok'); K.sucio = false; await cargarCorte();
   } catch (e) { toast(esRed(e) ? 'Sin conexión: el corte no se guardó. Inténtalo cuando haya internet.' : mensajeError(e), 'bad', 8000); }
   finally { S.busy = false; $('cGuardar').textContent = 'Guardar corte'; refreshCorte(); }
 }
