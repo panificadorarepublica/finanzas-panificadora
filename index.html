@@ -27,7 +27,7 @@ main{max-width:760px;margin:0 auto;padding:16px max(4vw,14px)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
 .card h2{font-size:15px;margin:0 0 12px;text-transform:none;color:var(--brand2)}
 label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
-input[type=text],input[type=date],input[type=search],input[type=password]{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
+input[type=text],input[type=date],input[type=search],input[type=password],input[type=month]{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
 input.num{text-align:right;font-variant-numeric:tabular-nums}
 input.changed{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 input.err{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
@@ -130,6 +130,11 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
 .dt.prod{font-size:13px}.dt.prod th,.dt.prod td{padding:7px 5px}.dt.prod td.tot{font-weight:700}.dt.prod tr.click td:first-child{color:var(--brand2);text-decoration:underline;cursor:pointer}.dt.prod tr.sum td{font-weight:700;border-top:2px solid var(--line)}
 .dt td.nd{color:var(--mute)}.kpi.n{border-top-color:var(--line)}
 .tabs .tabgap:has(+ .hidden){display:none}
+.xitem{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.xitem:last-child{border-bottom:0}.xamt{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;display:grid;gap:6px;justify-items:end}.xamt .btn{font-weight:600;padding:4px 10px;min-height:0;font-size:13px}
+.xb{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700;background:var(--bg);border:1px solid var(--line)}.xb.bad{background:light-dark(#fbebeb,#3a1d1d);color:light-dark(#a3271f,#ff8a80);border-color:transparent}.xb.warn{background:light-dark(#f9eeda,#3a2c10);color:light-dark(#8a5a00,#f2c46b);border-color:transparent}.xb.ok{background:light-dark(#e5f4e4,#163322);color:light-dark(#1f7a4a,#7fd8a4);border-color:transparent}
+.xplazo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}.xplazo select{width:auto}.xnueva{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px;margin-bottom:10px}.xprov{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.xitem>div:first-child{min-width:0;overflow-wrap:anywhere}.xamt{flex-shrink:0}.xrow{width:100%;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;color:inherit;text-align:left;cursor:pointer}.xrow b{color:var(--brand2);text-decoration:underline}
+.xdet{background:var(--bg);border-radius:10px;padding:8px 10px;margin:6px 0 10px}.xdetin p{margin:4px 0 8px;font-size:14px;overflow-wrap:anywhere}.xerr{color:light-dark(#a3271f,#ff8a80);font-size:14px;margin:6px 0}
 .dt.acum tr.click{cursor:pointer}.dt.acum tr.click td:first-child{color:var(--brand2);text-decoration:underline}
 .frows{display:grid;gap:10px}.frows>div{display:grid;grid-template-columns:1fr 128px;align-items:center;column-gap:12px}.frows>div label{margin:0;font-size:15px;color:inherit}.frows>div .hint{grid-column:1/-1;text-align:right}
 .secA{background:light-dark(#e7f1fb,#16283a);border-left:6px solid var(--s1)}.secB{background:light-dark(#fbf1dc,#33280f);border-left:6px solid var(--s4)}.secA input.num,.secB input.num{background:var(--card)}
@@ -174,6 +179,7 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
       <div class="home">
         <button class="homebtn" id="goFin"><span aria-hidden="true">💵</span><b>Finanzas</b><small>Captura diaria, corte semanal, acumulado y gráficos</small></button>
         <button class="homebtn" id="goProd"><span aria-hidden="true">🥖</span><b>Producción de bolillo</b><small>Tablas de mañana y tarde, sobrante, pedidos e historial</small><em>Prueba piloto</em></button>
+        <button class="homebtn" id="goCxp"><span aria-hidden="true">🧾</span><b>Cuentas por pagar</b><small>Facturas de proveedores, vencimientos e historial de compras</small><em>Prueba piloto</em></button>
       </div>
     </div>
   </section>
@@ -436,6 +442,76 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
       <div class="chartbox"><svg id="g3" role="img" aria-label="Comparativo por año"></svg><div class="tip hidden"></div></div>
       <details style="margin-top:8px"><summary class="hint">Ver datos en tabla</summary><div class="scroll"><table class="dt" id="g3Tabla"></table></div></details>
       <p class="hint">Todo el historial, sin importar el periodo de arriba. Toca un año para ocultarlo o mostrarlo. Los meses sin datos quedan en blanco (no hay 2022 ni de abril a diciembre de 2025).</p>
+    </div>
+  </section>
+
+  <nav class="tabs hidden" id="xtabs" aria-label="Secciones de cuentas por pagar">
+    <button data-v="x_lista" aria-current="true">Facturas</button>
+    <button data-v="x_nueva" aria-current="false">Agregar</button>
+    <button data-v="x_prov" aria-current="false">Proveedores</button>
+  </nav>
+
+  <section id="xListView" class="hidden">
+    <div class="where" id="xMsg"></div>
+    <div class="kpis" id="xKpis"></div>
+    <div class="card">
+      <h2>Pendientes de pago</h2>
+      <div id="xPend"></div>
+      <p class="hint">Ordenadas por fecha de vencimiento. Al marcarla pagada solo cambia su estado; el egreso se sigue anotando en la captura diaria.</p>
+    </div>
+    <div class="card">
+      <h2>Historial de facturas</h2>
+      <div class="row2">
+        <div><label for="xProv">Proveedor</label><select id="xProv"></select></div>
+        <div><label for="xMes">Mes</label><input type="month" id="xMes"></div>
+      </div>
+      <div style="margin-top:12px"><label for="xEst">Estado</label>
+        <select id="xEst"><option value="">Todas</option><option value="pendiente">Pendientes</option><option value="pagada">Pagadas</option></select>
+      </div>
+      <p class="where" id="xHistRes"></p>
+      <div id="xTabla"></div>
+      <p class="hint">Toca una factura para ver sus productos. Para encontrar el archivo, búscalo en tu correo con el folio y el proveedor.</p>
+    </div>
+  </section>
+
+  <section id="xNuevaView" class="hidden">
+    <div class="where" id="xMsg2"></div>
+    <div class="card">
+      <h2>Subir factura (XML)</h2>
+      <p class="hint" style="margin-top:0">Elige uno o varios archivos <b>.xml</b> de las facturas. La app lee el proveedor, el folio, la fecha, el total y cada producto. El archivo no se guarda.</p>
+      <label class="btn main" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Elegir archivos XML<input type="file" id="xFile" accept=".xml,text/xml,application/xml" multiple hidden></label>
+      <div id="xErr"></div>
+      <div id="xNuevas" style="margin-top:12px"></div>
+      <button class="btn main hidden" id="xGuardarXml" style="margin-top:12px">Guardar</button>
+    </div>
+    <div class="card">
+      <h2>Captura manual (PDF o foto)</h2>
+      <div class="row2">
+        <div><label for="xmProv">Proveedor</label><input type="text" id="xmProv" list="xmLista" autocomplete="off"><datalist id="xmLista"></datalist></div>
+        <div><label for="xmRfc">RFC (opcional)</label><input type="text" id="xmRfc" autocomplete="off" style="text-transform:uppercase"></div>
+      </div>
+      <div class="row2" style="margin-top:12px">
+        <div><label for="xmSerie">Serie (opcional)</label><input type="text" id="xmSerie" autocomplete="off"></div>
+        <div><label for="xmFolio">Folio</label><input type="text" id="xmFolio" autocomplete="off"></div>
+      </div>
+      <div class="row2" style="margin-top:12px">
+        <div><label for="xmFecha">Fecha de la factura</label><input type="date" id="xmFecha"></div>
+        <div><label for="xmTotal">Total</label><input type="text" id="xmTotal" inputmode="decimal" autocomplete="off" placeholder="$0.00"></div>
+      </div>
+      <div style="margin-top:12px"><label for="xmPlazo">Plazo de pago</label>
+        <div class="xplazo"><select id="xmPlazo"><option value="contado">Contado</option><option value="mes">1 mes</option><option value="dias">Días</option></select><input type="text" id="xmDias" inputmode="numeric" placeholder="días" style="width:70px;display:none"></div>
+      </div>
+      <p class="hint" id="xmVence"></p>
+      <button class="btn main" id="xmGuardar">Guardar factura</button>
+    </div>
+  </section>
+
+  <section id="xProvView" class="hidden">
+    <div class="card">
+      <h2>Proveedores</h2>
+      <p class="hint" style="margin-top:0"><b>Contado</b>: la factura queda pagada al registrarla. <b>1 mes</b>: vence el mismo día del mes siguiente a la fecha de la factura. <b>Días</b>: vence a los días que indiques. Al cambiar el plazo se recalcula el vencimiento de sus facturas pendientes.</p>
+      <div class="where" id="xMsg3"></div>
+      <div id="xProvs"></div>
     </div>
   </section>
 </main>
@@ -993,6 +1069,20 @@ function supabaseApi() {
     async guardarCorte(semana, contado, nota, pagos) { return chk(await sb.rpc('guardar_corte', { p_semana: semana, p_contado: contado, p_nota: nota, p_pagos: pagos })); },
     async acumulado(desde, hasta) { return chk(await sb.rpc('acumulado_efectivo', { p_desde: desde, p_hasta: hasta })); },
     async resumen(desde, hasta, agrupar) { return chk(await sb.rpc('resumen_finanzas', { p_desde: desde, p_hasta: hasta, p_agrupar: agrupar })); },
+    async cxpFacturas() {
+      const out = [];
+      for (let i = 0; ; i += 1000) {
+        const r = chk(await sb.from('cxp_facturas').select('id,proveedor_id,uuid,serie,folio,fecha,subtotal,descuento,impuestos,total,moneda,vence,pagada,fecha_pago,origen').order('fecha').range(i, i + 999));
+        out.push(...r); if (r.length < 1000) break;
+      }
+      return out;
+    },
+    async cxpProveedores() { return chk(await sb.from('cxp_proveedores').select('id,rfc,nombre,credito,dias').order('nombre')); },
+    async cxpConceptos(id) { return chk(await sb.from('cxp_conceptos').select('*').eq('factura_id', id).order('id')); },
+    async cxpGuardar(p) { return chk(await sb.rpc('guardar_factura', { p })); },
+    async cxpPagar(id, pagada, fecha) { return chk(await sb.from('cxp_facturas').update({ pagada, fecha_pago: fecha }).eq('id', id).select('id')); },
+    async cxpBorrar(id) { return chk(await sb.from('cxp_facturas').delete().eq('id', id).select('id')); },
+    async cxpProveedor(id, nombre, credito, dias) { return chk(await sb.rpc('guardar_proveedor_cxp', { p_id: id, p_nombre: nombre, p_credito: credito, p_dias: dias })); },
     async prodTodo() {
       const out = [];
       for (let i = 0; ; i += 1000) {
@@ -1025,7 +1115,7 @@ async function iniciar() {
 }
 function mostrarLogin() {
   $('bootView').classList.add('hidden'); $('chartView').classList.add('hidden'); $('corteView').classList.add('hidden'); $('tabs').classList.add('hidden');
-  ['inicioView', 'pCapView', 'pHistView', 'pGrafView', 'ptabs', 'pfoot', 'goHome'].forEach((id) => $(id).classList.add('hidden')); $('modTitle').textContent = 'Finanzas';
+  ['inicioView', 'pCapView', 'pHistView', 'pGrafView', 'ptabs', 'pfoot', 'goHome', 'xListView', 'xNuevaView', 'xProvView', 'xtabs'].forEach((id) => $(id).classList.add('hidden')); $('modTitle').textContent = 'Finanzas';
   P.cargado = false; P.todo = new Map(); GP.vis3 = null;
   $('loginView').classList.remove('hidden'); $('formView').classList.add('hidden'); $('foot').classList.add('hidden');
   $('openCfg').classList.add('hidden'); $('chip').textContent = 'Sin sesión';
@@ -1063,7 +1153,8 @@ async function entrarApp() {
   } catch (e) { mostrarLogin(); $('loginMsg').textContent = mensajeError(e); return; }
   $('bootView').classList.add('hidden');
   $('loginView').classList.add('hidden');
-  if (tieneProd()) { $('inicioHola').textContent = 'Hola, ' + S.perfil.nombre + '. ¿Qué vas a hacer?'; vista('inicio'); } else vista('captura');
+  $('goProd').classList.toggle('hidden', !tieneProd()); $('goCxp').classList.toggle('hidden', !tieneCxp());
+  if (tieneProd() || tieneCxp()) { $('inicioHola').textContent = 'Hola, ' + S.perfil.nombre + '. ¿Qué vas a hacer?'; vista('inicio'); } else vista('captura');
   $('openCfg').classList.remove('hidden');
   pintarEstado();
   if (S.faltaMigracion) toast('Falta actualizar la base de datos con el paso de SQL de esta versión. Mientras tanto no se puede guardar.', 'bad', 10000);
@@ -1542,20 +1633,22 @@ $('rango').onchange = () => {
 $('desde').onchange = $('hasta').onchange = cargarGraficos;
 
 // ================= Secciones =================
-const VISTAS = { captura: 'formView', corte: 'corteView', graficos: 'chartView', inicio: 'inicioView', p_captura: 'pCapView', p_hist: 'pHistView', p_graf: 'pGrafView' };
+const VISTAS = { captura: 'formView', corte: 'corteView', graficos: 'chartView', inicio: 'inicioView', p_captura: 'pCapView', p_hist: 'pHistView', p_graf: 'pGrafView', x_lista: 'xListView', x_nueva: 'xNuevaView', x_prov: 'xProvView' };
 function vista(v) {
   if (v !== 'captura' && S.sucio) return toast('Guarda o descarta los cambios de ' + TNOM[S.turno] + ' antes de cambiar de sección.', 'bad');
   if (v !== 'corte' && K.sucio) return toast('Guarda o descarta los cambios del corte antes de cambiar de sección.', 'bad');
   if (v !== 'p_captura' && P.sucio) return toast('Guarda o descarta los cambios de producción antes de cambiar de sección.', 'bad');
   if (v.startsWith('p_') && !tieneProd()) v = 'captura';
+  if (v.startsWith('x_') && !tieneCxp()) v = 'captura';
   if (v === 'acumulado') v = 'corte'; // el Acumulado ahora vive dentro de Corte semanal
   S.vista = v;
-  const mod = v === 'inicio' ? 'inicio' : v.startsWith('p_') ? 'produccion' : 'finanzas';
-  $('modTitle').textContent = mod === 'produccion' ? 'Producción de bolillo' : mod === 'inicio' ? 'Inicio' : 'Finanzas';
+  const mod = v === 'inicio' ? 'inicio' : v.startsWith('p_') ? 'produccion' : v.startsWith('x_') ? 'cxp' : 'finanzas';
+  $('modTitle').textContent = mod === 'produccion' ? 'Producción de bolillo' : mod === 'cxp' ? 'Cuentas por pagar' : mod === 'inicio' ? 'Inicio' : 'Finanzas';
+  $('xtabs').classList.toggle('hidden', mod !== 'cxp');
   $('tabs').classList.toggle('hidden', mod !== 'finanzas');
   $('ptabs').classList.toggle('hidden', mod !== 'produccion');
-  $('goHome').classList.toggle('hidden', mod === 'inicio' || !tieneProd());
-  document.querySelectorAll('#tabs button, #ptabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.v === v));
+  $('goHome').classList.toggle('hidden', mod === 'inicio' || !(tieneProd() || tieneCxp()));
+  document.querySelectorAll('#tabs button, #ptabs button, #xtabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.v === v));
   for (const [k, id] of Object.entries(VISTAS)) $(id).classList.toggle('hidden', k !== v);
   $('foot').classList.toggle('hidden', v !== 'captura' || !S.turno);
   $('pfoot').classList.toggle('hidden', v !== 'p_captura');
@@ -1565,6 +1658,9 @@ function vista(v) {
   if (v === 'p_captura') abrirCapturaProd();
   if (v === 'p_hist') abrirHistorial();
   if (v === 'p_graf') abrirGrafProd();
+  if (v === 'x_lista') abrirCxpLista();
+  if (v === 'x_nueva') abrirCxpNueva();
+  if (v === 'x_prov') abrirCxpProv();
 }
 document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => vista(b.dataset.v));
 
@@ -2284,6 +2380,245 @@ document.querySelectorAll('#ptabs button').forEach((b) => b.onclick = () => vist
 $('goFin').onclick = () => vista('captura');
 $('goProd').onclick = () => vista('p_captura');
 $('goHome').onclick = () => vista('inicio');
+
+// ================= Cuentas por pagar (prueba piloto) =================
+// Facturas de proveedores: se leen del XML (CFDI) o se capturan a mano. No se guarda el archivo, solo sus datos.
+// Vencimiento por proveedor: contado (pagada al registrarla), 'mes' (mismo día del mes siguiente) o N días.
+const X = { facturas: [], provs: new Map(), cargado: false, error: null, nuevas: [] };
+const tieneCxp = () => !!S.perfil && (S.perfil.rol === 'admin' || (S.perfil.modulos || []).includes('cxp'));
+const PLAZOS = { contado: 'Contado', mes: '1 mes', dias: 'Días' };
+const plazoTxt = (p) => !p ? '' : p.credito === 'dias' ? p.dias + ' días' : PLAZOS[p.credito];
+function sumarMes(iso) { // mismo día del mes siguiente; si no existe, el último día de ese mes (31 ene → 28/29 feb)
+  const [y, m, d] = iso.split('-').map(Number);
+  const ult = new Date(y, m + 1, 0).getDate();
+  return isoLocal(new Date(y, m, Math.min(d, ult), 12));
+}
+const venceDe = (fecha, p) => !p || p.credito === 'contado' ? fecha : p.credito === 'mes' ? sumarMes(fecha) : masDias(fecha, +p.dias || 0);
+const fLarga = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+const folioTxt = (f) => [f.serie, f.folio].filter(Boolean).join('-') || (f.uuid ? 'UUID ' + f.uuid.slice(0, 8) : 'sin folio');
+const diasA = (iso) => Math.round((new Date(iso + 'T12:00:00') - new Date(todayISO() + 'T12:00:00')) / 864e5);
+
+async function cargarCxp(forzar) {
+  if (X.cargado && !forzar) return;
+  try {
+    const [fs, ps] = await Promise.all([api.cxpFacturas(), api.cxpProveedores()]);
+    X.facturas = fs; X.provs = new Map(ps.map((p) => [p.id, p])); X.error = null; X.cargado = true;
+  } catch (e) {
+    X.error = /cxp_|guardar_factura|does not exist|schema cache/i.test(mensajeError(e)) ? 'Falta correr en Supabase el SQL de cuentas por pagar (cuentas_por_pagar.sql).' : mensajeError(e);
+  }
+}
+const provDe = (f) => X.provs.get(f.proveedor_id) || { nombre: '?' };
+
+// ---------- Facturas: pendientes e historial ----------
+async function abrirCxpLista() {
+  $('xMsg').className = 'where'; $('xMsg').textContent = 'Cargando…';
+  await cargarCxp(true);
+  // filtro de proveedores
+  const sel = $('xProv'), prev = sel.value;
+  sel.innerHTML = '<option value="">Todos los proveedores</option>' + [...X.provs.values()].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((p) => '<option value="' + p.id + '">' + esc(p.nombre) + '</option>').join('');
+  sel.value = prev;
+  pintarCxpLista();
+}
+function pintarCxpLista() {
+  $('xMsg').className = 'where' + (X.error ? ' bad' : ''); $('xMsg').textContent = X.error || '';
+  const pend = X.facturas.filter((f) => !f.pagada).sort((a, b) => (a.vence < b.vence ? -1 : a.vence > b.vence ? 1 : 0));
+  const suma = (l) => l.reduce((a, f) => a + +f.total, 0);
+  const venc = pend.filter((f) => diasA(f.vence) < 0), pronto = pend.filter((f) => diasA(f.vence) >= 0 && diasA(f.vence) <= 7);
+  $('xKpis').innerHTML = kpi('Por pagar', money.format(suma(pend)), pend.length + (pend.length === 1 ? ' factura' : ' facturas'), 'var(--s1)') +
+    kpi('Vencidas', money.format(suma(venc)), venc.length + (venc.length === 1 ? ' factura' : ' facturas'), 'var(--s8)') +
+    kpi('Vencen en 7 días', money.format(suma(pronto)), pronto.length + (pronto.length === 1 ? ' factura' : ' facturas'), 'var(--s4)');
+  $('xPend').innerHTML = pend.length ? pend.map((f) => {
+    const d = diasA(f.vence), p = provDe(f);
+    const est = d < 0 ? '<span class="xb bad">Vencida hace ' + -d + (d === -1 ? ' día' : ' días') + '</span>' : d === 0 ? '<span class="xb warn">Vence hoy</span>' : d <= 7 ? '<span class="xb warn">Vence en ' + d + (d === 1 ? ' día' : ' días') + '</span>' : '<span class="xb">Vence ' + esc(fLarga(f.vence)) + '</span>';
+    return '<div class="xitem"><div><b>' + esc(p.nombre) + '</b><span class="hint"> · ' + esc(folioTxt(f)) + ' · ' + esc(fLarga(f.fecha)) + '</span><br>' + est + '</div><div class="xamt">' + money.format(+f.total) + '<button class="btn" data-pagar="' + f.id + '">Marcar pagada</button></div></div>';
+  }).join('') : '<p class="hint">No hay facturas pendientes de pago.</p>';
+  $('xPend').querySelectorAll('[data-pagar]').forEach((b) => b.onclick = () => marcarPagada(+b.dataset.pagar, true));
+  pintarCxpHist();
+}
+function pintarCxpHist() {
+  const pv = $('xProv').value, mes = $('xMes').value, est = $('xEst').value;
+  const fs = X.facturas.filter((f) => (!pv || String(f.proveedor_id) === pv) && (!mes || f.fecha.slice(0, 7) === mes) && (!est || (est === 'pagada') === !!f.pagada))
+    .sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : b.id - a.id));
+  const tot = fs.reduce((a, f) => a + +f.total, 0);
+  $('xHistRes').textContent = fs.length ? fs.length + (fs.length === 1 ? ' factura' : ' facturas') + ' · total ' + money.format(tot) : '';
+  $('xTabla').innerHTML = fs.length ? fs.map((f) =>
+    '<div class="xh"><button class="xitem xrow" data-f="' + f.id + '"><div><b>' + esc(provDe(f).nombre) + '</b><span class="hint"> · ' + esc(folioTxt(f)) + ' · ' + esc(fLarga(f.fecha)) + '</span><br>' +
+    (f.pagada ? '<span class="xb ok">Pagada</span>' : diasA(f.vence) < 0 ? '<span class="xb bad">Vencida · ' + esc(fLarga(f.vence)) + '</span>' : '<span class="xb">Pendiente · vence ' + esc(fLarga(f.vence)) + '</span>') +
+    '</div><div class="xamt">' + money.format(+f.total) + '</div></button></div>').join('')
+    : '<p class="hint">No hay facturas con estos filtros.</p>';
+  $('xTabla').querySelectorAll('[data-f]').forEach((b) => b.onclick = () => verFactura(+b.dataset.f, b.parentNode));
+}
+async function verFactura(id, tr) {
+  const abierto = !!tr.querySelector('.xdet');
+  $('xTabla').querySelectorAll('.xdet').forEach((x) => x.remove());
+  if (abierto) return;
+  const f = X.facturas.find((x) => x.id === id); if (!f) return;
+  const det = document.createElement('div'); det.className = 'xdet';
+  det.textContent = 'Cargando productos…'; tr.appendChild(det);
+  let cs = [];
+  try { cs = await api.cxpConceptos(id); } catch (e) { det.textContent = mensajeError(e); return; }
+  const p = provDe(f);
+  det.innerHTML = '<div class="xdetin"><p><b>' + esc(p.nombre) + '</b>' + (p.rfc ? ' · RFC ' + esc(p.rfc) : '') + '<br>Folio ' + esc(folioTxt(f)) + (f.uuid ? ' · UUID ' + esc(f.uuid) : '') + '<br>' +
+    'Subtotal ' + money.format(+f.subtotal || 0) + (+f.descuento ? ' · descuento ' + money.format(+f.descuento) : '') + ' · impuestos ' + money.format(+f.impuestos || 0) + ' · <b>total ' + money.format(+f.total) + '</b>' +
+    (f.pagada ? '<br>Pagada el ' + esc(fLarga(f.fecha_pago || f.fecha)) : '<br>Vence el ' + esc(fLarga(f.vence))) + '</p>' +
+    (cs.length ? '<div class="scroll"><table class="dt"><tr><th>Producto</th><th>Cantidad</th><th>Precio unit.</th><th>Importe</th></tr>' + cs.map((c) => '<tr><td>' + esc(c.descripcion) + (c.no_identificacion ? '<br><span class="hint">' + esc(c.no_identificacion) + '</span>' : '') + '</td><td>' + (c.cantidad != null ? (+c.cantidad).toLocaleString('es-MX') : '') + ' ' + esc(c.unidad || c.clave_unidad || '') + '</td><td>' + (c.valor_unitario != null ? money.format(+c.valor_unitario) : '') + '</td><td>' + (c.importe != null ? money.format(+c.importe) : '') + '</td></tr>').join('') + '</table></div>' : '<p class="hint">Sin productos (captura manual).</p>') +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + (f.pagada ? '<button class="btn" data-x="nopag">Marcar como pendiente</button>' : '<button class="btn main" data-x="pag">Marcar pagada</button>') +
+    (S.perfil.rol === 'admin' ? '<button class="btn" data-x="borrar">Borrar factura</button>' : '') + '</div></div>';
+  det.querySelectorAll('[data-x]').forEach((b) => b.onclick = async (ev) => {
+    ev.stopPropagation();
+    if (b.dataset.x === 'pag') marcarPagada(id, true);
+    if (b.dataset.x === 'nopag') marcarPagada(id, false);
+    if (b.dataset.x === 'borrar' && await preguntar('Borrar factura', 'Se borrará la factura ' + folioTxt(f) + ' de ' + p.nombre + ' con sus productos. ¿Continuar?')) {
+      try { await api.cxpBorrar(id); toast('Factura borrada.', 'ok'); await abrirCxpLista(); } catch (e) { toast(mensajeError(e), 'bad', 8000); }
+    }
+  });
+}
+async function marcarPagada(id, pagada) {
+  const f = X.facturas.find((x) => x.id === id); if (!f) return;
+  try {
+    await api.cxpPagar(id, pagada, pagada ? todayISO() : null);
+    f.pagada = pagada; f.fecha_pago = pagada ? todayISO() : null;
+    toast(pagada ? 'Factura ' + folioTxt(f) + ' marcada como pagada.' : 'Factura ' + folioTxt(f) + ' de nuevo pendiente.', 'ok');
+    pintarCxpLista();
+  } catch (e) { toast(mensajeError(e), 'bad', 8000); }
+}
+$('xProv').onchange = $('xMes').onchange = $('xEst').onchange = pintarCxpHist;
+
+// ---------- Leer el XML (CFDI 3.3 / 4.0) ----------
+function leerCFDI(texto, nombre) {
+  const doc = new DOMParser().parseFromString(texto, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error(nombre + ': no es un XML válido.');
+  const uno = (ln, base) => [...(base || doc).getElementsByTagName('*')].find((e) => e.localName === ln);
+  const todos = (ln, base) => [...(base || doc).getElementsByTagName('*')].filter((e) => e.localName === ln);
+  const at = (el, n) => el ? (el.getAttribute(n) ?? el.getAttribute(n[0].toLowerCase() + n.slice(1))) : null;
+  const num = (v) => (v == null || v === '' ? null : +v);
+  const c = doc.documentElement.localName === 'Comprobante' ? doc.documentElement : uno('Comprobante');
+  if (!c) throw new Error(nombre + ': no es una factura (CFDI).');
+  const tipo = (at(c, 'TipoDeComprobante') || 'I').toUpperCase();
+  if (tipo !== 'I' && tipo !== 'INGRESO') throw new Error(nombre + ': es un comprobante de tipo ' + (tipo === 'E' ? 'egreso (nota de crédito)' : tipo === 'P' ? 'pago' : tipo) + '; aquí solo van facturas de compra.');
+  const em = uno('Emisor', c), tfd = uno('TimbreFiscalDigital');
+  const fecha = String(at(tfd, 'FechaTimbrado') || at(c, 'Fecha') || '').slice(0, 10);
+  const conceptosEl = uno('Conceptos', c);
+  const conceptos = (conceptosEl ? todos('Concepto', conceptosEl) : []).filter((e) => e.parentNode === conceptosEl).map((e) => ({
+    clave_prod_serv: at(e, 'ClaveProdServ'), no_identificacion: at(e, 'NoIdentificacion'), descripcion: at(e, 'Descripcion') || '',
+    cantidad: num(at(e, 'Cantidad')), clave_unidad: at(e, 'ClaveUnidad'), unidad: at(e, 'Unidad'),
+    valor_unitario: num(at(e, 'ValorUnitario')), importe: num(at(e, 'Importe')), descuento: num(at(e, 'Descuento')) }));
+  const subtotal = num(at(c, 'SubTotal')) ?? 0, descuento = num(at(c, 'Descuento')) ?? 0, total = num(at(c, 'Total'));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || total == null) throw new Error(nombre + ': le falta la fecha o el total.');
+  return { archivo: nombre, proveedor: { rfc: (at(em, 'Rfc') || '').toUpperCase(), nombre: at(em, 'Nombre') || at(em, 'Rfc') || '' },
+    uuid: (at(tfd, 'UUID') || '').toUpperCase() || null, serie: at(c, 'Serie') || '', folio: at(c, 'Folio') || '', fecha,
+    subtotal, descuento, impuestos: Math.round((total - subtotal + descuento) * 100) / 100, total, moneda: at(c, 'Moneda') || 'MXN', origen: 'xml', conceptos };
+}
+const provPorRfc = (rfc) => [...X.provs.values()].find((p) => rfc && p.rfc === rfc);
+async function abrirCxpNueva() {
+  await cargarCxp();
+  $('xMsg2').className = 'where' + (X.error ? ' bad' : ''); $('xMsg2').textContent = X.error || '';
+  $('xmFecha').value = $('xmFecha').value || todayISO();
+  $('xmLista').innerHTML = [...X.provs.values()].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((p) => '<option value="' + esc(p.nombre) + '">').join('');
+  pintarNuevas(); pintarManualPlazo();
+}
+$('xFile').onchange = async () => {
+  const files = [...$('xFile').files]; $('xFile').value = '';
+  const errores = [];
+  for (const file of files) {
+    if (!/\.xml$/i.test(file.name)) { errores.push(file.name + ': solo se leen archivos XML. Para un PDF o una foto usa la captura manual de abajo.'); continue; }
+    try {
+      const f = leerCFDI(await file.text(), file.name);
+      if (f.uuid && (X.facturas.some((x) => x.uuid === f.uuid) || X.nuevas.some((x) => x.uuid === f.uuid))) { errores.push(file.name + ': esta factura ya está registrada (folio ' + folioTxt(f) + ').'); continue; }
+      const p = provPorRfc(f.proveedor.rfc);
+      f.plazo = p ? { credito: p.credito, dias: p.dias } : { credito: 'contado', dias: 0 };
+      X.nuevas.push(f);
+    } catch (e) { errores.push(e.message); }
+  }
+  $('xErr').innerHTML = errores.map((m) => '<p class="xerr">' + esc(m) + '</p>').join('');
+  pintarNuevas();
+};
+function plazoSel(id, pl, nuevo) {
+  return '<select data-pl="' + id + '"' + (nuevo ? '' : ' disabled') + '>' + Object.entries(PLAZOS).map(([k, v]) => '<option value="' + k + '"' + (pl.credito === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>' +
+    '<input type="text" inputmode="numeric" data-dd="' + id + '" value="' + (pl.dias || '') + '" placeholder="días" style="width:70px' + (pl.credito === 'dias' ? '' : ';display:none') + '"' + (nuevo ? '' : ' disabled') + '>';
+}
+function pintarNuevas() {
+  $('xNuevas').innerHTML = X.nuevas.map((f, i) => {
+    const p = provPorRfc(f.proveedor.rfc), nuevo = !p;
+    return '<div class="xnueva"><div class="xitem"><div><b>' + esc(f.proveedor.nombre) + '</b> <span class="hint">RFC ' + esc(f.proveedor.rfc) + '</span><br>' +
+      '<span class="hint">Folio ' + esc(folioTxt(f)) + ' · ' + esc(fLarga(f.fecha)) + ' · ' + f.conceptos.length + (f.conceptos.length === 1 ? ' producto' : ' productos') + '</span></div>' +
+      '<div class="xamt">' + money.format(f.total) + '<button class="btn" data-quitar="' + i + '" aria-label="Quitar">×</button></div></div>' +
+      '<div class="xplazo"><span>' + (nuevo ? 'Proveedor nuevo. Plazo de pago:' : 'Plazo del proveedor:') + '</span>' + plazoSel(i, f.plazo, nuevo) +
+      '<span class="hint">' + (f.plazo.credito === 'contado' ? 'Queda pagada (contado).' : 'Vence el ' + esc(fLarga(venceDe(f.fecha, f.plazo))) + '.') + '</span></div>' +
+      '<details><summary class="hint">Ver productos</summary><div class="scroll"><table class="dt"><tr><th>Producto</th><th>Cant.</th><th>Precio unit.</th><th>Importe</th></tr>' +
+      f.conceptos.map((c) => '<tr><td>' + esc(c.descripcion) + '</td><td>' + (c.cantidad ?? '') + ' ' + esc(c.unidad || c.clave_unidad || '') + '</td><td>' + (c.valor_unitario != null ? money.format(c.valor_unitario) : '') + '</td><td>' + (c.importe != null ? money.format(c.importe) : '') + '</td></tr>').join('') + '</table></div></details></div>';
+  }).join('');
+  $('xGuardarXml').classList.toggle('hidden', !X.nuevas.length);
+  $('xGuardarXml').textContent = 'Guardar ' + X.nuevas.length + (X.nuevas.length === 1 ? ' factura' : ' facturas');
+  $('xNuevas').querySelectorAll('[data-quitar]').forEach((b) => b.onclick = () => { X.nuevas.splice(+b.dataset.quitar, 1); pintarNuevas(); });
+  $('xNuevas').querySelectorAll('[data-pl]').forEach((s) => s.onchange = () => {
+    const i = +s.dataset.pl, rfc = X.nuevas[i].proveedor.rfc;
+    X.nuevas.forEach((f) => { if (f.proveedor.rfc === rfc) f.plazo = { credito: s.value, dias: f.plazo.dias }; }); pintarNuevas();
+  });
+  $('xNuevas').querySelectorAll('[data-dd]').forEach((s) => s.onchange = () => {
+    const i = +s.dataset.dd, rfc = X.nuevas[i].proveedor.rfc;
+    X.nuevas.forEach((f) => { if (f.proveedor.rfc === rfc) f.plazo = { credito: 'dias', dias: Math.max(0, Math.min(365, parseInt(s.value, 10) || 0)) }; }); pintarNuevas();
+  });
+}
+$('xGuardarXml').onclick = async () => {
+  const b = $('xGuardarXml'); b.disabled = true; let ok = 0; const errores = [];
+  for (const f of [...X.nuevas]) {
+    try {
+      await api.cxpGuardar({ ...f, proveedor: { ...f.proveedor, credito: f.plazo.credito, dias: f.plazo.dias } });
+      ok++; X.nuevas = X.nuevas.filter((x) => x !== f);
+      await cargarCxp(true);
+    } catch (e) { errores.push(f.archivo + ': ' + mensajeError(e)); }
+  }
+  b.disabled = false;
+  $('xErr').innerHTML = errores.map((m) => '<p class="xerr">' + esc(m) + '</p>').join('');
+  if (ok) toast(ok === 1 ? 'Se guardó 1 factura.' : 'Se guardaron ' + ok + ' facturas.', 'ok');
+  abrirCxpNueva();
+};
+// Captura manual (para PDF o foto)
+function pintarManualPlazo() {
+  const nom = $('xmProv').value.trim(), rfc = $('xmRfc').value.trim().toUpperCase();
+  const p = (rfc && provPorRfc(rfc)) || [...X.provs.values()].find((x) => nom && x.nombre.toLowerCase() === nom.toLowerCase());
+  $('xmPlazo').disabled = $('xmDias').disabled = !!p;
+  if (p) { $('xmPlazo').value = p.credito; $('xmDias').value = p.dias || ''; if (p.rfc && !rfc) $('xmRfc').value = p.rfc; }
+  $('xmDias').style.display = $('xmPlazo').value === 'dias' ? '' : 'none';
+  const pl = { credito: $('xmPlazo').value, dias: +$('xmDias').value || 0 }, fecha = $('xmFecha').value;
+  $('xmVence').textContent = (p ? 'Plazo del proveedor: ' + plazoTxt(p) + '. ' : nom ? 'Proveedor nuevo. ' : '') + (fecha ? (pl.credito === 'contado' ? 'Queda pagada (contado).' : 'Vence el ' + fLarga(venceDe(fecha, pl)) + '.') : '');
+}
+['xmProv', 'xmRfc', 'xmPlazo', 'xmDias', 'xmFecha'].forEach((id) => { $(id).oninput = $(id).onchange = pintarManualPlazo; });
+$('xmGuardar').onclick = async () => {
+  const nom = $('xmProv').value.trim(), tot = E.parseAmount($('xmTotal').value);
+  if (!nom) return toast('Escribe el proveedor.', 'bad');
+  if (!$('xmFecha').value) return toast('Escribe la fecha de la factura.', 'bad');
+  if (tot.kind === 'error' || !(tot.value > 0)) return toast('Escribe el total de la factura.', 'bad');
+  try {
+    await api.cxpGuardar({ proveedor: { nombre: nom, rfc: $('xmRfc').value.trim().toUpperCase(), credito: $('xmPlazo').value, dias: +$('xmDias').value || 0 },
+      serie: $('xmSerie').value.trim(), folio: $('xmFolio').value.trim(), fecha: $('xmFecha').value, total: Math.round(tot.value * 100) / 100, origen: 'manual', conceptos: [] });
+    toast('Factura guardada.', 'ok');
+    ['xmProv', 'xmRfc', 'xmSerie', 'xmFolio', 'xmTotal'].forEach((id) => { $(id).value = ''; });
+    await cargarCxp(true); abrirCxpNueva();
+  } catch (e) { toast(mensajeError(e), 'bad', 8000); }
+};
+
+// ---------- Proveedores ----------
+async function abrirCxpProv() {
+  $('xMsg3').className = 'where'; $('xMsg3').textContent = 'Cargando…';
+  await cargarCxp(true);
+  $('xMsg3').className = 'where' + (X.error ? ' bad' : ''); $('xMsg3').textContent = X.error || (X.provs.size ? '' : 'Aún no hay proveedores. Se agregan solos al registrar su primera factura.');
+  const ps = [...X.provs.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
+  $('xProvs').innerHTML = ps.map((p) => {
+    const fs = X.facturas.filter((f) => f.proveedor_id === p.id), pend = fs.filter((f) => !f.pagada);
+    return '<div class="xprov"><div><b>' + esc(p.nombre) + '</b><br><span class="hint">' + (p.rfc ? 'RFC ' + esc(p.rfc) + ' · ' : '') + fs.length + (fs.length === 1 ? ' factura' : ' facturas') + (pend.length ? ' · por pagar ' + money.format(pend.reduce((a, f) => a + +f.total, 0)) : '') + '</span></div>' +
+      '<div class="xplazo">' + plazoSel('p' + p.id, p, true) + '<button class="btn" data-gp="' + p.id + '">Guardar</button></div></div>';
+  }).join('');
+  $('xProvs').querySelectorAll('[data-pl]').forEach((s) => s.onchange = () => { const d = $('xProvs').querySelector('[data-dd="' + s.dataset.pl + '"]'); d.style.display = s.value === 'dias' ? '' : 'none'; });
+  $('xProvs').querySelectorAll('[data-gp]').forEach((b) => b.onclick = async () => {
+    const id = +b.dataset.gp, cred = $('xProvs').querySelector('[data-pl="p' + id + '"]').value, dias = parseInt($('xProvs').querySelector('[data-dd="p' + id + '"]').value, 10) || 0;
+    try { await api.cxpProveedor(id, null, cred, cred === 'dias' ? dias : 0); toast('Plazo guardado. Se recalculó el vencimiento de sus facturas pendientes.', 'ok'); abrirCxpProv(); }
+    catch (e) { toast(mensajeError(e), 'bad', 8000); }
+  });
+}
+document.querySelectorAll('#xtabs button').forEach((b) => b.onclick = () => vista(b.dataset.v));
+$('goCxp').onclick = () => vista('x_lista');
 
 // ================= Configuración =================
 $('openCfg').onclick = () => {
