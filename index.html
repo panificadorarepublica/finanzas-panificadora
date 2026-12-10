@@ -1744,7 +1744,7 @@ document.addEventListener('input', (e) => { if (e.target.closest('#corteView')) 
 // Cantidades en tablas (1 tabla = 20 bolillos).
 // Al llegar se anota el sobrante de ayer (lo que amaneció horneado y lo que pasó a frío) y el crudo que se hornea
 // (es el crudo producido ayer). En el día: producción mañana, producción tarde, crudo producido para mañana y pedidos.
-const PCAMPOS = [['sobrante_ayer', 'Amaneció horneado (se vende hoy)'], ['frio_bolsa', 'Pasó a frío: bolsas de 5 (número de bolsas)'], ['frio_molido', 'Pasó a frío: pan molido'], ['crudo', 'Crudo horneado hoy'],
+const PCAMPOS = [['sobrante_ayer', 'Amaneció horneado (se vende hoy)'], ['frio_bolsa', 'Pasó a frío: bolsas de 5 (número de bolsas)'], ['frio_molido', 'Pasó a frío: pan molido'], ['crudo', 'Crudas que amanecieron (se hornean hoy)'],
   ['manana', 'Producción mañana'], ['tarde', 'Producción tarde'], ['crudo_producido', 'Crudo producido hoy (para mañana)'], ['pedido', 'Pedido']];
 const PLLEGADA = ['sobrante_ayer', 'frio_bolsa', 'frio_molido'], PDIA = ['manana', 'tarde', 'crudo_producido', 'pedido'];
 const PNUM = PCAMPOS.map(([k]) => k);
@@ -1760,20 +1760,24 @@ const colaP = () => local.get('colaP', []);
 const pVal = (r, k) => +((r && r[k]) || 0);
 const pProducido = (r) => pVal(r, 'manana') + pVal(r, 'tarde') + pVal(r, 'crudo');
 // Cuadre de un día f (r = su renglón, sig = el del día siguiente o null):
-//   crudo horneado  = crudo producido el día anterior (si no hay captura del día anterior, el que se escribió a mano)
-//   horneado        = crudo horneado + producción mañana + producción tarde
+//   crudas amanecieron = las que se hornean ese día (campo crudo; se llena solo con el crudo producido el día anterior,
+//                        pero se puede corregir)
+//   crudo horneado en la tarde = crudo producido ese día − crudas que amanecen al día siguiente (lo que no amaneció
+//                        crudo se horneó antes de cerrar). Sin el día siguiente se supone 0.
+//   horneado        = crudas amanecieron + producción mañana + producción tarde + crudo horneado en la tarde
 //   sobrante        = lo que se anota al día siguiente: amaneció horneado + frío a bolsas + frío a pan molido
 //   vendido real    = amaneció horneado (de ayer) + horneado − sobrante
 //   producido       = producción mañana + producción tarde + crudo producido para mañana
 // Sin el día siguiente el vendido es provisional (sobrante 0). Los días del Excel conservan la fórmula del Excel:
 // horneado − sobrante (sin sumar lo que amaneció), para no cambiar sus totales.
 function cuadre(f, r, sig) {
-  const prev = P.todo.get(masDias(f, -1));
-  const ch = prev ? pVal(prev, 'crudo_producido') : pVal(r, 'crudo');
-  const horneado = ch + pVal(r, 'manana') + pVal(r, 'tarde'), A = pVal(r, 'sobrante_ayer');
+  const ch = pVal(r, 'crudo');
+  const difTarde = sig ? pVal(r, 'crudo_producido') - pVal(sig, 'crudo') : 0;
+  const crudoTarde = Math.max(0, difTarde);
+  const horneado = ch + crudoTarde + pVal(r, 'manana') + pVal(r, 'tarde'), A = pVal(r, 'sobrante_ayer');
   const amanecioSig = sig ? pVal(sig, 'sobrante_ayer') : 0, frioSig = sig ? pVal(sig, 'frio_bolsa') + pVal(sig, 'frio_molido') : 0, sobro = amanecioSig + frioSig;
   const excel = !!(r && r.origen === 'excel');
-  return { crudoHorn: ch, horneado, producido: pVal(r, 'manana') + pVal(r, 'tarde') + pVal(r, 'crudo_producido'), disponible: A + horneado,
+  return { crudoHorn: ch + crudoTarde, crudoTarde, crudoDeMas: Math.max(0, -difTarde), horneado, producido: pVal(r, 'manana') + pVal(r, 'tarde') + pVal(r, 'crudo_producido'), disponible: A + horneado,
     amanecioSig, frioSig, frioBolsa: sig ? pVal(sig, 'frio_bolsa') : 0, frioMolido: sig ? pVal(sig, 'frio_molido') : 0, sobro,
     vendido: (excel ? 0 : A) + horneado - sobro, pendiente: !sig && !excel };
 }
@@ -1806,8 +1810,10 @@ async function abrirCapturaProd() {
   await cargarProduccion();
   pintarDiaProd();
 }
-// El crudo que se hornea hoy es el crudo producido ayer; solo se escribe a mano si no hay captura de ayer.
-const crudoAuto = (iso) => { const prev = P.todo.get(masDias(iso, -1)); return prev ? { v: pVal(prev, 'crudo_producido'), de: masDias(iso, -1) } : null; };
+// Crudas que amanecieron: se llena sola con el crudo producido ayer y se puede corregir (si amanecen menos, la
+// diferencia se horneó ayer en la tarde y se suma al horneado de ayer).
+const crudoAyer = (iso) => { const prev = P.todo.get(masDias(iso, -1)); return prev ? { v: pVal(prev, 'crudo_producido'), de: masDias(iso, -1) } : null; };
+const crudoInicial = (iso, r) => { if (r) return pVal(r, 'crudo'); const ca = crudoAyer(iso); return ca ? ca.v : 0; };
 function pintarDiaProd() {
   const iso = $('pFecha').value, r = P.todo.get(iso) || null;
   const d = new Date(iso + 'T12:00:00');
@@ -1815,9 +1821,8 @@ function pintarDiaProd() {
   $('pWhere').className = 'where' + (P.error ? ' bad' : '');
   $('pWhere').innerHTML = P.error ? esc(P.error) : '<b>' + esc(d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + '</b>' +
     (r ? (r.pendiente ? ' · guardado en este teléfono, falta enviarlo' : r.origen === 'excel' ? ' · tomado del Excel' : ' · capturado') : ' · sin captura todavía');
-  const ca = crudoAuto(iso);
-  $('pLlegada').innerHTML = PLLEGADA.map((k) => pCampo(k, r && r[k])).join('') +
-    pCampo('crudo', ca ? ca.v : r && r.crudo, !!ca, ca ? 'Es el crudo producido el ' + esc(fCorta(ca.de)) + '.' : 'No hay captura de ayer: escríbelo aquí.');
+  P.crudoBase = crudoInicial(iso, r);
+  $('pLlegada').innerHTML = PLLEGADA.map((k) => pCampo(k, r && r[k])).join('') + pCampo('crudo', P.crudoBase, false, '<span id="pCrudoNota"></span>');
   $('pCampos').innerHTML = PDIA.map((k) => pCampo(k, r && r[k])).join('');
   $('pNota').value = (r && r.nota) || '';
   $('pQuien').textContent = r && !r.pendiente && r.actualizado_por ? 'Última modificación: ' + quien(r) : '';
@@ -1825,16 +1830,20 @@ function pintarDiaProd() {
 }
 function leerProd() {
   const o = {}; let malo = false;
-  const ca = crudoAuto($('pFecha').value);
+  const ca = crudoAyer($('pFecha').value);
   for (const [k] of PCAMPOS) {
     const i = $('p_' + k); const p = E.parseAmount(i.value);
     const val = k === 'frio_bolsa' ? (p.value || 0) / BOLSAS_POR_TABLA : (p.value || 0);
     const bad = p.kind === 'error' || val < 0 || val > 1000;
     i.classList.toggle('err', bad); if (bad) malo = true;
     o[k] = Math.round(val * 100) / 100;
-    i.classList.toggle('changed', !(k === 'crudo' && ca) && o[k] !== pVal(P.prefill, k));
+    i.classList.toggle('changed', o[k] !== (k === 'crudo' ? P.crudoBase : pVal(P.prefill, k)));
   }
-  if (ca) o.crudo = ca.v;
+  if ($('pCrudoNota')) {
+    const dif = ca ? ca.v - o.crudo : 0;
+    $('pCrudoNota').innerHTML = !ca ? 'No hay captura de ayer: escribe las crudas que amanecieron.'
+      : 'El ' + esc(fCorta(ca.de)) + ' se produjeron ' + tablas.format(ca.v) + (dif > 0 ? ' → ' + tablas.format(dif) + ' se hornearon ese día en la tarde.' : dif < 0 ? ' — <b style="color:var(--bad,#c0392b)">amanecieron ' + tablas.format(-dif) + ' más de las que se produjeron; revisa.</b>' : ' → amanecieron todas.');
+  }
   o.nota = $('pNota').value.trim(); // ya no se captura; se conserva la nota que ya tenía el día
   if ($('pBolsaTb')) $('pBolsaTb').textContent = o.frio_bolsa ? '= ' + tb(o.frio_bolsa) : '4 bolsas = 1 tabla';
   return { o, malo };
@@ -1851,7 +1860,7 @@ function refreshProd() {
   $('pBig').innerHTML = '<span>Tablas horneadas vendidas' + prov + '</span><b>' + tablas.format(cu.vendido) + '</b><small>' + bol(cu.vendido) + (o.pedido ? ' · más ' + tb(o.pedido) + ' de pedidos' : '') + '</small>' +
     '<p class="hint" style="margin:8px 0 0">' + (esExcel ? 'Día tomado del Excel: horneado − sobrante.' : 'Amaneció ' + tablas.format(o.sobrante_ayer) + ' + horneado ' + tablas.format(cu.horneado) + ' − sobrante ' + tablas.format(cu.sobro) + (cu.pendiente ? '. El sobrante se sabrá cuando captures lo que amaneció el ' + fm(man) + '.' : '.')) + '</p>';
   $('pRes').innerHTML =
-    '<div>Crudo horneado (producido ayer)<b>' + tb(cu.crudoHorn) + '</b></div>' +
+    '<div>Crudo horneado (amaneció + tarde)<b>' + tb(cu.crudoHorn) + '</b></div>' +
     '<div>Producción mañana<b>' + tb(o.manana) + '</b></div><div>Producción tarde<b>' + tb(o.tarde) + '</b></div>' +
     '<div class="pos">Horneado del día<b>' + tb(cu.horneado) + '</b></div>' +
     '<div>Amaneció horneado (de ayer)<b>' + tb(o.sobrante_ayer) + '</b></div>' +
@@ -1880,8 +1889,8 @@ function refreshProd() {
   $('pSumVal').textContent = tb(cu.vendido) + (cu.pendiente ? '*' : '');
   $('pSumSub').textContent = (cu.pendiente ? '*Provisional · ' : '') + 'Horneado ' + tablas.format(cu.horneado);
   // La sugerencia (pintarSugerencia) está apagada por ahora a petición de PANI; para volver a mostrarla: quitar 'hidden' de #pSug y llamar pintarSugerencia(o) aquí.
-  const base = P.prefill || {}, auto = !!crudoAuto(iso);
-  const sucio = PCAMPOS.some(([k]) => !(k === 'crudo' && auto) && o[k] !== pVal(base, k)) || o.nota !== (base.nota || '');
+  const base = P.prefill || {};
+  const sucio = PCAMPOS.some(([k]) => o[k] !== (k === 'crudo' ? P.crudoBase : pVal(base, k))) || o.nota !== (base.nota || '');
   P.sucio = sucio;
   ['pPrev', 'pNext', 'pHoy', 'pReload', 'pFecha'].forEach((id) => { $(id).disabled = sucio; });
   $('pLock').classList.toggle('hidden', !sucio);
