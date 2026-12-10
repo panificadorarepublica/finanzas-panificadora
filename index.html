@@ -129,6 +129,8 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
 .prodcard{border-left:6px solid var(--acc)}.sug h2{margin-bottom:6px}.sug .big{font-size:26px;font-weight:700;color:var(--brand2);font-variant-numeric:tabular-nums}.sug p{margin:4px 0 0;font-size:14px}
 .dt.prod{font-size:13px}.dt.prod th,.dt.prod td{padding:7px 5px}.dt.prod td.tot{font-weight:700}.dt.prod tr.click td:first-child{color:var(--brand2);text-decoration:underline;cursor:pointer}.dt.prod tr.sum td{font-weight:700;border-top:2px solid var(--line)}
 .dt td.nd{color:var(--mute)}.kpi.n{border-top-color:var(--line)}
+.frows{display:grid;gap:10px}.frows>div{display:grid;grid-template-columns:1fr 128px;align-items:center;column-gap:12px}.frows>div label{margin:0;font-size:15px;color:inherit}.frows>div .hint{grid-column:1/-1;text-align:right}
+.secA{background:light-dark(#e7f1fb,#16283a);border-left:6px solid var(--s1)}.secB{background:light-dark(#fbf1dc,#33280f);border-left:6px solid var(--s4)}.secA input.num,.secB input.num{background:var(--card)}
 .bignum{text-align:center;border-top:6px solid var(--s3)}.bignum span{display:block;font-size:14px;font-weight:600;color:var(--mute)}.bignum b{display:block;font-size:56px;line-height:1.1;color:light-dark(#1f7a4a,#5fd39a);font-variant-numeric:tabular-nums}.bignum small{font-size:14px;color:var(--mute)}
 </style>
 </head>
@@ -346,23 +348,22 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
 
     <div class="card sug hidden" id="pSug"></div>
 
-    <div class="card editcard prodcard">
-      <h2>Al llegar <span class="hint" style="font-weight:400">(sobrante de ayer y crudo, en tablas)</span></h2>
-      <div class="grid" id="pLlegada"></div>
-      <p class="hint">El sobrante horneado de ayer se reparte en lo que <b>amaneció</b> (se vende hoy) y lo que pasó a <b>frío</b> (bolsas de 5 o pan molido). Con esto se cuadra lo que realmente se vendió ayer.</p>
+    <div class="card editcard secA">
+      <h2>Al llegar <span class="hint" style="font-weight:400">(sobrante de ayer y crudo)</span></h2>
+      <div class="frows" id="pLlegada"></div>
+      <p class="hint">El sobrante de ayer se anota en lo que <b>amaneció</b> horneado y lo que pasó a <b>frío</b>. Las bolsas se anotan por <b>número de bolsas</b> (4 bolsas = 1 tabla). Con esto se cuadra lo que realmente se vendió ayer.</p>
     </div>
 
     <div class="card hidden" id="pAyer"></div>
 
-    <div class="card editcard prodcard">
+    <div class="card editcard secB">
       <h2>Producción del día <span class="hint" style="font-weight:400">(en tablas)</span></h2>
-      <div class="grid" id="pCampos"></div>
-      <div style="margin-top:12px"><label for="pNota">Nota (opcional)</label><input type="text" id="pNota" autocomplete="off" placeholder="Ej. se descompuso el horno, día festivo…"></div>
-      <p class="hint">Mañana y tarde: lo que se produjo y horneó en cada turno. <b>Crudo producido hoy</b> se congela y es el crudo que se hornea mañana. Se aceptan medias tablas (<code>15.5</code>) y sumas (<code>8+4</code>); 1 tabla = 20 bolillos. <b>Pedido</b> se cuenta aparte.</p>
+      <div class="frows" id="pCampos"></div>
+      <input type="hidden" id="pNota">
+      <p class="hint">Mañana y tarde: lo que se produjo y horneó en cada turno. <b>Crudo producido hoy</b> se congela y se hornea mañana. Se aceptan medias tablas (<code>15.5</code>) y sumas (<code>8+4</code>); 1 tabla = 20 bolillos. <b>Pedido</b> se cuenta aparte.</p>
     </div>
 
-    <div class="card">
-      <h2>Resumen del día</h2>
+    <div class="card hidden" id="pResCard">
       <div class="kv cbig" id="pRes"></div>
       <p class="hint" id="pCuadreNota"></p>
       <p class="hint" id="pQuien"></p>
@@ -1743,10 +1744,13 @@ document.addEventListener('input', (e) => { if (e.target.closest('#corteView')) 
 // Cantidades en tablas (1 tabla = 20 bolillos).
 // Al llegar se anota el sobrante de ayer (lo que amaneció horneado y lo que pasó a frío) y el crudo que se hornea
 // (es el crudo producido ayer). En el día: producción mañana, producción tarde, crudo producido para mañana y pedidos.
-const PCAMPOS = [['sobrante_ayer', 'Amaneció horneado (se vende hoy)'], ['frio_bolsa', 'Pasó a frío: bolsas de 5'], ['frio_molido', 'Pasó a frío: pan molido'], ['crudo', 'Crudo horneado hoy'],
+const PCAMPOS = [['sobrante_ayer', 'Amaneció horneado (se vende hoy)'], ['frio_bolsa', 'Pasó a frío: bolsas de 5 (número de bolsas)'], ['frio_molido', 'Pasó a frío: pan molido'], ['crudo', 'Crudo horneado hoy'],
   ['manana', 'Producción mañana'], ['tarde', 'Producción tarde'], ['crudo_producido', 'Crudo producido hoy (para mañana)'], ['pedido', 'Pedido']];
 const PLLEGADA = ['sobrante_ayer', 'frio_bolsa', 'frio_molido'], PDIA = ['manana', 'tarde', 'crudo_producido', 'pedido'];
 const PNUM = PCAMPOS.map(([k]) => k);
+// El frío en bolsas se captura en número de bolsas de 5 piezas y se guarda en tablas (4 bolsas = 1 tabla).
+const BOLSAS_POR_TABLA = 4;
+const enPantalla = (k, v) => (k === 'frio_bolsa' ? v * BOLSAS_POR_TABLA : v);
 const PNOM = Object.fromEntries(PCAMPOS);
 const P = { todo: new Map(), cargado: false, prefill: null, sucio: false, busy: false };
 const tablas = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
@@ -1792,6 +1796,8 @@ async function cargarProduccion(forzar) {
 
 // ---------- Captura ----------
 function pCampo(k, v, ro, nota) {
+  v = v ? enPantalla(k, +v) : v;
+  if (k === 'frio_bolsa') nota = '<span id="pBolsaTb"></span>';
   return '<div><label for="p_' + k + '">' + esc(PNOM[k]) + '</label><input type="text" class="num" inputmode="decimal" autocomplete="off" id="p_' + k + '" data-p="' + k + '" value="' + esc(v ? String(+v) : '') + '" placeholder="0"' + (ro ? ' readonly tabindex="-1" aria-readonly="true" style="opacity:.75"' : '') + '>' + (nota ? '<span class="hint" style="display:block;margin-top:4px">' + nota + '</span>' : '') + '</div>';
 }
 async function abrirCapturaProd() {
@@ -1822,13 +1828,15 @@ function leerProd() {
   const ca = crudoAuto($('pFecha').value);
   for (const [k] of PCAMPOS) {
     const i = $('p_' + k); const p = E.parseAmount(i.value);
-    const bad = p.kind === 'error' || (p.value || 0) < 0 || (p.value || 0) > 1000;
+    const val = k === 'frio_bolsa' ? (p.value || 0) / BOLSAS_POR_TABLA : (p.value || 0);
+    const bad = p.kind === 'error' || val < 0 || val > 1000;
     i.classList.toggle('err', bad); if (bad) malo = true;
-    o[k] = Math.round((p.value || 0) * 100) / 100;
+    o[k] = Math.round(val * 100) / 100;
     i.classList.toggle('changed', !(k === 'crudo' && ca) && o[k] !== pVal(P.prefill, k));
   }
   if (ca) o.crudo = ca.v;
-  o.nota = $('pNota').value.trim();
+  o.nota = $('pNota').value.trim(); // ya no se captura; se conserva la nota que ya tenía el día
+  if ($('pBolsaTb')) $('pBolsaTb').textContent = o.frio_bolsa ? '= ' + tb(o.frio_bolsa) : '4 bolsas = 1 tabla';
   return { o, malo };
 }
 function refreshProd() {
@@ -1862,7 +1870,7 @@ function refreshProd() {
   const ra = P.todo.get(ayer);
   if (ra && ra.origen !== 'excel') {
     const ca = cuadre(ayer, ra, o);
-    $('pAyer').classList.remove('hidden');
+    // La tarjeta está oculta a petición de PANI; el ajuste del día anterior sigue en cuadre() (Historial y Gráficos).
     $('pAyer').innerHTML = '<h2>Cuadre del ' + fm(ayer) + '</h2><p class="hint" style="margin:0 0 8px">Se ajusta con el sobrante que anotas hoy.</p><div class="kv cbig">' +
       '<div>Horneado ese día<b>' + tb(ca.horneado) + '</b></div>' +
       '<div>Amaneció horneado de antier<b>' + tb(pVal(ra, 'sobrante_ayer')) + '</b></div>' +
@@ -2306,7 +2314,7 @@ let kpT = null;
 function marcarTactil() { if (tactil) document.querySelectorAll('main input.num').forEach((i) => i.setAttribute('inputmode', 'none')); }
 function kpShow(input) {
   kpT = input;
-  const lab = input.dataset.p ? PNOM[input.dataset.p] + ' · tablas' : input.id === 'cContado' ? 'Efectivo contado' : input.dataset.c ? (S.porClave[input.dataset.c] || {}).nombre : (input.closest('.prov')?.querySelector('input')?.value || 'Proveedor') + ' · monto';
+  const lab = input.dataset.p ? PNOM[input.dataset.p] + (input.dataset.p === 'frio_bolsa' ? '' : ' · tablas') : input.id === 'cContado' ? 'Efectivo contado' : input.dataset.c ? (S.porClave[input.dataset.c] || {}).nombre : (input.closest('.prov')?.querySelector('input')?.value || 'Proveedor') + ' · monto';
   $('kpLbl').textContent = lab || 'Monto';
   $('kp').classList.remove('hidden'); document.body.classList.add('kpOpen'); kpUpd();
   setTimeout(() => input.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
@@ -2315,7 +2323,7 @@ function kpHide() { $('kp').classList.add('hidden'); document.body.classList.rem
 function kpUpd() {
   const v = kpT ? kpT.value : ''; $('kpExpr').textContent = v || '0';
   const p = E.parseAmount(v);
-  const fmtK = kpT && kpT.dataset.p ? (x) => tb(x) : (x) => money.format(x);
+  const fmtK = kpT && kpT.dataset.p ? (kpT.dataset.p === 'frio_bolsa' ? (x) => tablas.format(x) + ' bolsas' : (x) => tb(x)) : (x) => money.format(x);
   $('kpTot').textContent = p.kind === 'formula' ? '= ' + fmtK(p.value) : p.kind === 'error' ? 'Revisa el monto' : '';
 }
 document.querySelectorAll('#kp button').forEach((b) => {
