@@ -233,7 +233,7 @@ select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;pa
   <section id="corteView" class="hidden">
     <div class="card" id="corteSel">
       <h2>Corte semanal</h2>
-      <div class="navd" style="grid-template-columns:46px minmax(0,1fr) 46px"><button class="btn" id="cPrev" aria-label="Semana anterior">‹</button><button class="btn" id="cHoy">Semana pasada</button><button class="btn" id="cNext" aria-label="Semana siguiente">›</button></div>
+      <div class="navd" style="grid-template-columns:46px minmax(0,1fr) 46px"><button class="btn" id="cPrev" aria-label="Semana anterior">‹</button><select id="cSemana" aria-label="Elegir semana" style="min-width:0;text-align:center"></select><button class="btn" id="cNext" aria-label="Semana siguiente">›</button></div>
       <div class="where" id="cMsg"></div>
       <div class="where" id="aMsg" style="margin-top:2px"></div>
     </div>
@@ -1641,7 +1641,7 @@ async function cargarCorte() {
   const lun = K.semana, dom = masDias(lun, 6);
   $('cMsg').className = 'where';
   $('cMsg').innerHTML = '<b>Semana del ' + esc(fCorta(lun)) + ' al ' + esc(fCorta(dom)) + ' ' + dom.slice(0, 4) + '</b>' + (lunes(todayISO()) === lun ? ' · semana en curso' : '');
-  $('cHoy').textContent = lun === lunes(masDias(todayISO(), -7)) ? 'Semana pasada' : 'Ir a semana pasada';
+  llenarSemanas(lun);
   $('cGuardar').disabled = true;
   try {
     const [dias, corte] = await Promise.all([api.acumulado(lun, dom), api.corte(lun)]);
@@ -1682,7 +1682,7 @@ function refreshCorte() {
   else { d.className = 'diff bad'; d.textContent = 'Faltante: ' + money.format(-dif) + ' menos de lo que dice la app.'; }
   K.sucio = estadoCorte() !== K.base;
   $('cDescartar').classList.toggle('hidden', !K.sucio);
-  ['cPrev', 'cNext', 'cHoy'].forEach((id) => { $(id).disabled = K.sucio; });
+  ['cPrev', 'cNext', 'cSemana'].forEach((id) => { $(id).disabled = K.sucio; });
   $('cGuardar').disabled = malo || S.busy;
 }
 async function guardarCorte() {
@@ -1698,7 +1698,17 @@ async function guardarCorte() {
 }
 $('cPrev').onclick = () => { K.semana = masDias(K.semana, -7); cargarCorte(); };
 $('cNext').onclick = () => { K.semana = masDias(K.semana, 7); cargarCorte(); };
-$('cHoy').onclick = () => { K.semana = lunes(masDias(todayISO(), -7)); cargarCorte(); };
+$('cSemana').onchange = () => { K.semana = $('cSemana').value; cargarCorte(); };
+// Lista de semanas (lunes a domingo): desde la semana en curso hacia atrás dos años; incluye la elegida aunque quede fuera
+function llenarSemanas(sel) {
+  const hoyLun = lunes(todayISO()), pasada = masDias(hoyLun, -7);
+  const fSem = (k) => { const a = new Date(k + 'T12:00:00'), b = new Date(masDias(k, 6) + 'T12:00:00');
+    return (a.getMonth() === b.getMonth() ? a.getDate() : a.getDate() + ' ' + MESC[a.getMonth()]) + ' – ' + b.getDate() + ' ' + MESC[b.getMonth()] + ' ' + b.getFullYear(); };
+  const ks = []; for (let k = hoyLun, n = 0; n < 105; k = masDias(k, -7), n++) ks.push(k);
+  if (sel > hoyLun || sel < ks[ks.length - 1]) ks.push(sel);
+  ks.sort((a, b) => (a < b ? 1 : -1));
+  $('cSemana').innerHTML = ks.map((k) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + fSem(k) + '</option>').join('');
+}
 $('cAdd').onclick = () => { pagoRow('', ''); $('cPagos').lastChild.querySelector('input').focus(); };
 $('cGuardar').onclick = guardarCorte;
 $('cDescartar').onclick = () => { K.sucio = false; cargarCorte(); toast('Cambios descartados.'); };

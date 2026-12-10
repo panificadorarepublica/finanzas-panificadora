@@ -1,5 +1,5 @@
 // Finanzas · Panificadora República — funciona sin señal
-const CACHE = 'finanzas-v27';
+const CACHE = 'finanzas-v28';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
